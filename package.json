@@ -1,0 +1,42 @@
+{
+  "name": "create-forge",
+  "version": "0.1.0",
+  "description": "Forge production-grade React & Next.js apps — scaffolding + CRUD generation, no AI required.",
+  "type": "module",
+  "bin": {
+    "create-forge": "bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node bin/cli.js",
+    "start": "node bin/cli.js"
+  },
+  "keywords": [
+    "react",
+    "nextjs",
+    "vite",
+    "scaffold",
+    "boilerplate",
+    "generator",
+    "crud",
+    "typescript",
+    "shadcn",
+    "zustand"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@inquirer/prompts": "^7.2.1",
+    "chalk": "^5.4.1",
+    "commander": "^12.1.0",
+    "execa": "^9.5.2",
+    "fs-extra": "^11.2.0",
+    "ora": "^8.1.1"
+  }
+}
