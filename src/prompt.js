@@ -1,0 +1,150 @@
+import { confirm, input, select } from "@inquirer/prompts";
+import { detectPM } from "./core/pmadapter.js";
+import { ExitPromptError } from "./lib/promptError.js";
+
+export async function getConfig(projectName, flags) {
+    const config = {};
+    const detectedPM = detectPM();
+
+    try {
+
+        // Project Name
+        if(!projectName){
+            config.projectName = await input({
+                message: 'Project Name: ',
+                default: 'my-forge-app'
+            })
+        }else{
+            config.projectName = projectName
+        }
+
+        // Bundler
+        if(flags.bundler){
+            config.bundler = flags.bundler;
+        }else{
+            config.bundler = await select({
+                message: 'Choose a bundler: ',
+                choices: [
+                    {name: 'Vite',  value: 'vite'},
+                    {name: 'Next.js', value: 'next'}
+                ]
+            })
+        }
+
+        // Router (Next.js only, conditional)
+        if(config.bundler === 'next'){
+            if(flags.router){
+                config.router = flags.router;
+            }else{
+                config.router = await select({
+                    message: 'Choose A Router',
+                    choices: [
+                        {name: 'App Router', value: 'app'},
+                        {name: 'Page Router', value: 'pages'}
+                    ],
+                });
+            }
+        }else{
+            config.router = 'app'
+        }
+
+        // Package Manager
+        if (flags.pm) {
+            config.pm = flags.pm;
+        } else {
+            config.pm = await select({
+                message: 'Choose a package manager:',
+                choices: [
+                    { name: 'npm', value: 'npm' },
+                    { name: 'pnpm', value: 'pnpm' },
+                    { name: 'yarn', value: 'yarn' },
+                ],
+                default: detectedPM,
+            });
+        }
+
+        // Language
+        if (flags.language) {
+            config.language = flags.language;
+        } else {
+            config.language = await select({
+                message: 'Choose a language:',
+                choices: [
+                { name: 'TypeScript', value: 'typescript' },
+                { name: 'JavaScript', value: 'javascript' },
+                ],
+            });
+        }
+
+        // Folder structure
+        if (flags.folderStructure) {
+            config.folderStructure = flags.folderStructure;
+        } else {
+            config.folderStructure = await select({
+                message: 'Choose folder structure:',
+                choices: [
+                { name: 'Modular (feature-based)', value: 'modular' },
+                { name: 'Atomic (design-system)', value: 'atomic' },
+                ],
+            });
+        }
+
+        // State management
+        if (flags.stateManagement) {
+            config.stateManagement = flags.stateManagement;
+        } else {
+            config.stateManagement = await select({
+                message: 'Choose state management:',
+                choices: [
+                { name: 'Zustand', value: 'zustand' },
+                { name: 'Redux Toolkit', value: 'redux' },
+                { name: 'None', value: 'none' },
+                ],
+            });
+        }
+
+        // Optional features
+
+        if (!flags.tanstackQuery) {
+            config.tanstackQuery = await confirm({
+                message: 'Include Tanstack Query?',
+                default: false,
+            });
+        } else {
+            config.tanstackQuery = true;
+        }
+    
+        if (!flags.forms) {
+            config.forms = await confirm({
+                message: 'Include React Hook Form + Zod?',
+                default: false,
+            });
+        } else {
+            config.forms = true;
+        }
+    
+        if (!flags.tailwind) {
+            config.tailwind = await confirm({
+                message: 'Include Tailwind CSS?',
+                default: true,
+            });
+        } else {
+            config.tailwind = true;
+        }
+    
+        if (!flags.shadcn) {
+            config.shadcn = await confirm({
+                message: 'Include shadcn/ui components?',
+                default: false,
+            });
+        } else {
+            config.shadcn = true;
+        }
+ 
+        return config;
+
+    } catch (error) {
+        if (error instanceof ExitPromptError) throw error;
+        throw error;
+    }
+}

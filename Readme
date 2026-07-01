@@ -1,0 +1,99 @@
+# create-forge
+
+Production-grade CLI scaffolding tool for React/Next.js projects.
+
+## Installation
+
+```bash
+npm install -g create-forge
+```
+
+## Usage
+
+```bash
+create-forge my-app
+```
+
+Then follow the interactive prompts to configure:
+- **Bundler**: Vite or Next.js
+- **Router**: App Router or Pages Router (Next.js only)
+- **Language**: TypeScript or JavaScript
+- **Folder Structure**: Modular (feature-based) or Atomic (design-system)
+- **State Management**: Zustand, Redux, or None
+- **Optional Features**: React Query, React Hook Form, Tailwind CSS, shadcn/ui
+
+## Locked Decisions (v1.0)
+
+### Core
+- **Bundlers**: Vite, Next.js (App Router + Pages Router)
+- **Language**: TypeScript (TS-first, JS via `detype`)
+- **UI Framework**: shadcn/ui (17 components pre-bundled)
+
+### State & Data
+- **State**: Zustand (Redux deferred to 1.1+)
+- **Data Fetching**: React Query v5
+- **Forms**: React Hook Form v7 + Zod v3
+
+### Folder Structures
+- **Modular** (feature-based) — built & tested first
+- **Atomic** (design-system) — added post-validation
+
+### Package Managers
+- npm, pnpm, yarn (bun excluded)
+- Auto-detected via `npm_config_user_agent`
+
+## Project Structure
+
+```
+src/
+  cli.js              — Commander orchestration
+  prompts.js          — Interactive configuration
+  core/
+    pmAdapter.js      — Package manager detection & utilities
+  templates/          — Project templates (TBD: Week 2)
+  generators/         — CRUD generators (TBD: Week 2)
+  
+bin/
+  index.js            — Executable entry point
+```
+
+## Roadmap
+
+### Phase 1 (Weeks 1–4) — Core Scaffolding ✓ W1
+- ✓ CLI orchestration, prompts, PM detection
+- → PathResolver + RouterResolver architecture
+- → EJS template rendering + type-stripping pipeline
+- → Bundler & state management templates
+- → Type stripping workflow (`detype` integration)
+
+### Phase 2 (Weeks 5–8) — CRUD Generator
+- Schema parsing & smart field inference
+- Component/hook/service/type templates
+- Test modules: Order, Product, Customer, BlogPost, Task
+
+### Phase 3 (Weeks 9–11) — Code Quality
+- ESLint, Prettier, Husky
+- GitHub Actions CI/CD
+- VS Code settings
+
+### Phase 4 (Weeks 12–14) — Testing & Publish
+- Full matrix testing (12 combos × 3 PMs)
+- Documentation
+- npm publication
+
+## Development
+
+```bash
+npm run dev               # Run CLI locally
+npm run test             # Run tests
+npm run lint             # Lint code
+npm run format           # Format with Prettier
+```
+
+## Known Issues
+
+- `--react-query` flag lacks negation form (`--no-react-query`)
+
+## License
+
+MIT
