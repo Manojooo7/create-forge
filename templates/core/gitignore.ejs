@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+<% if (bundler === 'next') { -%>
+.next/
+out/
+next-env.d.ts
+<% } else { -%>
+dist/
+dist-ssr/
+<% } -%>
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor
+.vscode/*
+!.vscode/settings.json
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Only the chosen package manager's lockfile is expected in this project;
+# ignore the others in case a wrong PM is run here by mistake.
+<% allLockfileNames.filter(name => name !== lockfileName).forEach(name => { -%>
+<%= name %>
+<% }) -%>

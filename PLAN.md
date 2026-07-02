@@ -5,13 +5,13 @@
 **Developer:** Manoj (sole developer — planning, architecture, implementation)
 **Predecessor:** Prototyped earlier as `create-stackit`; superseded by the more structured `create-forge` architecture.
 **Timeline:** 14 weeks, 4 phases.
-**Status:** Week 1 complete & verified. Currently entering Phase 1, Week 2.
+**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Next up: Week 3 (bundler-specific templates + bundled shadcn + PM install step).
 
 ---
 
 ## 1. Product Vision
 
-`create-forge` is an opinionated scaffolding CLI. Instead of offering every possible combination of tools (configuration explosion), it makes **curated, locked choices per category** and generates a clean, production-ready project skeleton with sensible defaults.
+```create-forge` is an opinionated scaffolding CLI. Instead of offering every possible combination of tools (configuration explosion), it makes **curated, locked choices per category** and generates a clean, production-ready project skeleton with sensible defaults.``
 
 Core design philosophy:
 - **Curated over combinatorial** — one strong choice per category, not endless options.
@@ -138,25 +138,61 @@ Test coverage is reasoned about systematically as a matrix:
 
 ## 7. Week 1 — Completed & Verified ✅
 
-### Implemented files
-- **`src/core/pmAdapter.js`** — PM detection; install/run commands; lockfile names; `allLockfileNames()` for template cleanup.
-- **`src/prompts.js`** — full interactive config via `@inquirer/prompts`; Next-only conditional router question; PM auto-default.
-- **`src/cli.js`** — Commander orchestration; flag-based overrides; clean `ExitPromptError` handling (Ctrl-C); config summary printer.
+### Implemented files (actual, as built)
+- **`src/core/pmadapter.js`** — PM detection (`detectPM`, reads `npm_config_user_agent`); `getPMConfig`/`getInstallCommand`/`getRunCommand`/`getLockfileName`; `allLockfileNames()` + `isLockfile()` for template/gitignore cleanup; `isValidPM()`/`getSupportedPMs()`. Filename is lowercase `pmadapter.js` (not `pmAdapter.js` as originally planned — noted so future imports use the right case, since macOS's default case-insensitive-but-preserving filesystem hides mismatches that break on Linux CI/case-sensitive systems).
+- **`src/prompt.js`** — full interactive config via `@inquirer/prompts` (`input`, `select`, `confirm`). Filename is singular `prompt.js` (not `prompts.js`). Collects: project name, bundler, router (Next-only, conditional), package manager (defaulted from `detectPM()`), language, folder structure, state management (zustand/redux/none), and four boolean addons (Tanstack Query, React Hook Form + Zod, Tailwind, shadcn/ui).
+- **`src/cli.js`** — Commander orchestration; every prompt question has a matching CLI flag override; clean `ExitPromptError` handling (Ctrl-C exits 0 without a stack trace); prints a formatted config summary.
+- **`src/lib/promptError.js`** — defines `ExitPromptError` used for graceful cancellation.
+- **`src/index.js`** — public package entry re-exporting `cli`, `getConfig`, and all `pmadapter` helpers (fixed a broken import here on 2026-07-02: it pointed at `./core/pmAdapter` with no extension, which doesn't resolve under ESM — corrected to `./core/pmadapter.js`).
+- **`test/pmAdapter.test.js`** — smoke-tests `detectPM()` for all three PMs via `node --test`.
 
-### Verified combos
-- Next + App Router
-- Next + Pages Router
-- Vite (router shows `n/a`)
+### Verified
+- `node bin/index.js <name> --bundler vite --pm npm --language typescript --folder-structure modular --state-management zustand --tanstack-query --forms --tailwind --shadcn` runs end-to-end and prints the full captured config with zero prompts (full flag-override path confirmed working).
+- Interactive path (Next + App, Next + Pages, Vite) previously verified per original Week 1 notes.
+- `npm test` passes (`pmAdapter.test.js`).
+- `src/index.js` now imports cleanly (see fix above).
 
 ### Day-1 `detype` smoke check — PASSED
 Strips cleanly: interfaces, type aliases, `import type`, generics, typed `useState`, return-type annotations, `as const`.
 Preserved intact: runtime code including optional chaining.
 
-### Known open issue
-- The `--react-query` boolean flag has **no negation form** (`--no-react-query`), so the interactive prompt still fires when the flag is absent. Fix planned for Week 2.
+### Known open issue (still unfixed, carried into Week 2)
+- None of the four boolean addon flags (`--tanstack-query`, `--forms`, `--tailwind`, `--shadcn`) have a negation form (e.g. `--no-tanstack-query`). In `src/prompt.js`, each is gated on `if (!flags.x)` — so omitting the flag always triggers the interactive prompt, and there is no way to pass "explicitly off" from the CLI. Commander's `--no-<flag>` auto-negation would fix this by registering the boolean options as on-by-default instead. Deferred to Week 2 alongside other prompt/flag hardening.
 
-### ⚠️ Important gap (current reality)
-There is **no file/code yet that actually generates the project directory**. In `src/cli.js`, the scaffold step is a `// TODO` placeholder — it prints `✓ Project scaffolding ready!` and a `cd ... && npm install` hint, but **nothing is written to disk**. The three Week-1 files only handle the "decide WHAT to build" stage (collect config → print summary → exit). The actual generation engine (PathResolver, RouterResolver, template rendering, `detype` pipeline, filesystem writer, template files) is the core Week 2–4 work.
+### ⚠️ Important gap (current reality, unchanged)
+There is **no file/code yet that actually generates the project directory**. In `src/cli.js`, the scaffold step is a `// TODO` placeholder — it prints `✓ Project scaffolding ready!` and a `cd ... && npm install` hint, but **nothing is written to disk**. The Week-1 files only handle the "decide WHAT to build" stage (collect config → print summary → exit). The actual generation engine (PathResolver, RouterResolver, template rendering, `detype` pipeline, filesystem writer, template files) is the core Week 2–4 work, starting now.
+
+### Dependency gap for Week 2 (resolved)
+`ejs` and `fs-extra` added as dependencies. `ora`/`execa` (spinner + PM install execution) still not needed until Week 3's install step.
+
+---
+
+## 7a. Week 2 — Completed & Verified ✅ (2026-07-02)
+
+### Implemented files
+- **`src/core/pathResolver.js`** — `resolvePath({ structure, logicalType, feature, name })` maps logical types (`component`, `hook`, `service`, `types`, `validation`, `columns`, `filters`, `store`, `ui-component`) to physical paths under `src/`, for the **modular** structure. `lib-utils`/`query-client` are structure-independent (`FIXED_MAP`). Atomic dispatches through the same function but throws a clear "not yet implemented - planned for Week 4" error, so adding atomic later is additive (no call-site changes). Also exposes `resolveImport()` (prefixes `@/`) and `getSupportedLogicalTypes()`.
+- **`src/core/routerResolver.js`** — `resolveRoutePath()` / `resolveShellPath()` / `hasRouter()`. Vite returns `null` (no router); Next resolves `app/<route>/page` vs `pages/<route>` (and root `app/page` / `pages/index`), plus shell files `app/layout` / `pages/_app`. Deliberately independent of `PathResolver` per the locked architecture principle (router placement ≠ folder structure).
+- **`src/core/typeStrip.js`** — wraps `detype.transform()`. `stripTypes(source, tsFilename)`, `jsExtensionFor()`, and `deriveForLanguage({ source, tsFilename, language })` which is the single entry point templates use: returns TS unchanged or strips + renames to `.js`/`.jsx` for JS.
+- **`src/core/renderer.js`** — thin EJS wrapper: `renderTemplate(string, context)` / `renderTemplateFile(path, context)`.
+- **`src/core/contextBuilder.js`** — `buildContext(config)` builds the EJS render context from a project config, binding `path()`, `importPath()`, `routePath()`, `shellPath()` helpers so templates never hardcode paths (per architecture principle #1).
+- **`src/core/packageJson.js`** — `buildPackageJson(config)` returns a **JS object** (not a hand-rolled JSON string) with scripts/deps/devDeps computed from bundler + language + state management + addon flags. Deliberate design choice: conditional commas in raw EJS-templated JSON are an easy way to ship invalid JSON, so `package.json.ejs` is just `<%- JSON.stringify(pkg, null, 2) %>`.
+- **`src/core/tsConfig.js`** — same JS-object-then-stringify approach for `buildTsConfig()`/`buildJsConfig()`; both share the `@/* -> ./src/*` path alias (locked decision).
+- **`src/core/fsWriter.js`** — `ensureEmptyDir()` (refuses to clobber an existing non-empty directory - throws instead of overwriting) and `writeProjectFile()` (creates parent dirs as needed).
+- **`src/core/generate.js`** — `generateProject(config)` orchestrator: creates the project dir, builds the render context, and writes the Week-2 core file set: `package.json`, `tsconfig.json` **or** `jsconfig.json` (never both), `.gitignore` (excludes the non-chosen PM lockfiles via `pmAdapter.allLockfileNames()`), `README.md`, and `src/lib/utils.ts` (or `.js` when language is JavaScript, via `deriveForLanguage`).
+- **`templates/core/*.ejs`** — `package.json.ejs`, `tsconfig.json.ejs`, `jsconfig.json.ejs`, `gitignore.ejs`, `README.md.ejs`, `lib/utils.ts.ejs`.
+- **`src/cli.js`** — the `// TODO: Scaffold project` placeholder is gone; now calls `generateProject(config)` and prints a PM-correct `install && dev` hint (previously hardcoded to `npm install`).
+- Boolean addon flags (`--tanstack-query`, `--forms`, `--tailwind`, `--shadcn`) now each have a Commander-generated `--no-*` negation, and `src/prompt.js` checks `flags.x === undefined` (prompt) vs. an explicit `true`/`false` (respect it, no prompt) instead of the old `!flags.x` check that could never see an explicit "off". Closes the Week-1 known issue.
+- Fixed a real bug in `src/index.js`: it imported from `./core/pmAdapter` (wrong case, no extension) instead of the actual `./core/pmadapter.js` - broke on Node ESM regardless of filesystem case-sensitivity. Fixed.
+
+### Verified
+- `node --test` - 6 files, all passing (`pathResolver`, `routerResolver`, `typeStrip`, `renderer`+`contextBuilder`, `pmAdapter`, and an end-to-end `generate.test.js` that scaffolds into a real temp dir and asserts on file contents).
+- Manually scaffolded and inspected: Vite + TS + npm (all addons on) and Next + Pages Router + JS + pnpm (addons off) - correct `package.json` deps/scripts, correct `tsconfig.json`/`jsconfig.json`, correct `.gitignore`, correct `README.md`, and correct type-stripped `src/lib/utils.js` (the TS-only `type ClassValue` import is dropped, runtime code preserved).
+- Clobber protection verified: re-running into an existing non-empty project directory throws instead of overwriting.
+
+### Known gaps / carried forward
+- `npm run lint` currently fails - the repo ships an `.eslintrc` but has ESLint 10 installed, which requires flat-config `eslint.config.js`. Pre-existing from the Week 1 commit, not introduced by Week 2 work; not fixed here since it's tooling-config cleanup, not scaffolding-engine work. Worth fixing before Phase 3 (which builds the *generated projects'* lint config, separate from this repo's own).
+- Only the **core** file set is generated so far. A scaffolded project has no actual buildable app yet (no `vite.config`, no `index.html`/`app/layout`, no shadcn components, no Zustand/React Query wiring) - that's Week 3-4 per the original plan, unchanged.
+- `package.json`'s dependency versions are hand-picked pins (e.g. React `^19.0.0`, Next `^15.0.0`, Tailwind `^4.0.0`) rather than resolved against npm at generation time; fine for now, worth revisiting before 1.0 if these drift.
 
 ---
 
@@ -185,9 +221,11 @@ Full matrix in Phase 4 additionally multiplies by **3 package managers** (npm, p
 ```
 Phase 1 (W1–4)  Core scaffolding engine
   W1  ✅ CLI + prompts + pmAdapter + detype smoke test
-  W2  → PathResolver + RouterResolver; fix --no-react-query; filesystem writer
-  W3  → EJS template rendering + detype pipeline; bundler templates
-  W4  → Bundled shadcn (17) + Zustand + React Query templates
+  W2  ✅ PathResolver + RouterResolver + type-strip pipeline + EJS renderer
+      ✅ filesystem writer + core templates (package.json/tsconfig|jsconfig/.gitignore/README/lib-utils)
+      ✅ fixed --no-x negation for addon flags
+  W3  → Bundler templates (Vite/Next entry files) + bundled shadcn (17) + PM install step
+  W4  → Zustand + React Query templates; add Atomic mapping to PathResolver
       → Validate all 12 combos (6 TS hand-tested, JS spot-checked)
 
 Phase 2 (W5–8)  CRUD generator
@@ -215,10 +253,10 @@ Phase 4 (W12–14) Testing, docs, publish
 - [ ] CRUD generator produces working modules for all 5 test entities across both folder structures.
 - [ ] ESLint + Prettier + Husky + CI/CD + VS Code settings included in output.
 - [ ] Full matrix (12 combos × 3 PMs) passes.
-- [ ] `--react-query` negation issue resolved.
+- [x] Addon flag negation issue resolved (`--no-tanstack-query`/`--no-forms`/`--no-tailwind`/`--no-shadcn`).
 - [ ] Documentation complete.
 - [ ] Published to npm as `create-forge@1.0.0`.
 
 ---
 
-*Last updated: end of Week 1 (entering Week 2).*
+*Last updated: end of Week 2 (entering Week 3).*

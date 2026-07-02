@@ -1,0 +1,33 @@
+# <%= projectName %>
+
+Scaffolded with [create-forge](https://github.com/) -
+<%= bundler === 'next' ? `Next.js (${router} router)` : 'Vite' %> +
+<%= isTypeScript ? 'TypeScript' : 'JavaScript' %> +
+<%= folderStructure %> structure.
+
+## Getting Started
+
+```bash
+<%= installCommand %>
+<%= runCommand %> dev
+```
+
+## Stack
+
+- Bundler: <%= bundler %><% if (bundler === 'next') { %> (<%= router %> router)<% } %>
+- Language: <%= isTypeScript ? 'TypeScript' : 'JavaScript' %>
+- Folder structure: <%= folderStructure %>
+- State management: <%= stateManagement %>
+<% if (tanstackQuery) { -%>
+- Data fetching: TanStack React Query
+<% } -%>
+<% if (forms) { -%>
+- Forms: React Hook Form + Zod
+<% } -%>
+<% if (tailwind) { -%>
+- Styling: Tailwind CSS
+<% } -%>
+<% if (shadcn) { -%>
+- UI: shadcn/ui
+<% } -%>
+- Package manager: <%= pm %>
