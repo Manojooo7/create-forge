@@ -5,7 +5,7 @@ import { ExitPromptError } from "./lib/promptError.js";
 import { generateProject } from "./core/generate.js";
 import { getInstallCommand, getRunCommand } from "./core/pmadapter.js";
 
-export async function cli(params) {
+export async function cli() {
     
     const program = new Command();
     

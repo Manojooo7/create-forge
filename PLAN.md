@@ -183,6 +183,7 @@ There is **no file/code yet that actually generates the project directory**. In 
 - **`src/cli.js`** — the `// TODO: Scaffold project` placeholder is gone; now calls `generateProject(config)` and prints a PM-correct `install && dev` hint (previously hardcoded to `npm install`).
 - Boolean addon flags (`--tanstack-query`, `--forms`, `--tailwind`, `--shadcn`) now each have a Commander-generated `--no-*` negation, and `src/prompt.js` checks `flags.x === undefined` (prompt) vs. an explicit `true`/`false` (respect it, no prompt) instead of the old `!flags.x` check that could never see an explicit "off". Closes the Week-1 known issue.
 - Fixed a real bug in `src/index.js`: it imported from `./core/pmAdapter` (wrong case, no extension) instead of the actual `./core/pmadapter.js` - broke on Node ESM regardless of filesystem case-sensitivity. Fixed.
+- **Lint fixed (2026-07-04):** replaced the legacy `.eslintrc` with a flat `eslint.config.js` (ESLint 10 requires flat config). Added `@eslint/js` + `globals` as devDependencies; config uses `js.configs.recommended` + `globals.node`, same `no-console: off` / `no-unused-vars` (`argsIgnorePattern: "^_"`) rules as before. Lint caught two real issues while migrating: an unused `params` argument on `cli()` in `src/cli.js` (removed - `cli()` is always called with zero args from `bin/index.js`), and an undeclared `URL` global in `src/core/generate.js` (fixed by switching to `globals.node` instead of a hand-picked globals list). `npm run lint` now passes clean; `npm test` still 6/6.
 
 ### Verified
 - `node --test` - 6 files, all passing (`pathResolver`, `routerResolver`, `typeStrip`, `renderer`+`contextBuilder`, `pmAdapter`, and an end-to-end `generate.test.js` that scaffolds into a real temp dir and asserts on file contents).
@@ -190,7 +191,6 @@ There is **no file/code yet that actually generates the project directory**. In 
 - Clobber protection verified: re-running into an existing non-empty project directory throws instead of overwriting.
 
 ### Known gaps / carried forward
-- `npm run lint` currently fails - the repo ships an `.eslintrc` but has ESLint 10 installed, which requires flat-config `eslint.config.js`. Pre-existing from the Week 1 commit, not introduced by Week 2 work; not fixed here since it's tooling-config cleanup, not scaffolding-engine work. Worth fixing before Phase 3 (which builds the *generated projects'* lint config, separate from this repo's own).
 - Only the **core** file set is generated so far. A scaffolded project has no actual buildable app yet (no `vite.config`, no `index.html`/`app/layout`, no shadcn components, no Zustand/React Query wiring) - that's Week 3-4 per the original plan, unchanged.
 - `package.json`'s dependency versions are hand-picked pins (e.g. React `^19.0.0`, Next `^15.0.0`, Tailwind `^4.0.0`) rather than resolved against npm at generation time; fine for now, worth revisiting before 1.0 if these drift.
 
