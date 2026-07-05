@@ -3,6 +3,7 @@ import { getConfig } from "./prompt.js";
 import chalk from "chalk";
 import { ExitPromptError } from "./lib/promptError.js";
 import { generateProject } from "./core/generate.js";
+import { installDependencies } from "./core/installer.js";
 import { getInstallCommand, getRunCommand } from "./core/pmadapter.js";
 
 export async function cli() {
@@ -41,16 +42,27 @@ export async function cli() {
         // Print summary before scaffolding
         printConfigSummary(config)
 
-        // Scaffold project (core files only for now - bundler/UI/state
-        // templates land in Weeks 3-4)
-        await generateProject(config);
+        // Scaffold project
+        const projectRoot = await generateProject(config);
 
         console.log(chalk.green.bold('\n✓ Project scaffolding ready!'));
-        console.log(
-            chalk.gray(
-                `Next: cd ${config.projectName} && ${getInstallCommand(config.pm)} && ${getRunCommand(config.pm)} dev\n`
-            )
-        );
+
+        let installSucceeded = true;
+        try {
+            await installDependencies(projectRoot, config.pm);
+        } catch {
+            installSucceeded = false;
+        }
+
+        if (installSucceeded) {
+            console.log(chalk.gray(`\nNext: cd ${config.projectName} && ${getRunCommand(config.pm)} dev\n`));
+        } else {
+            console.log(
+                chalk.yellow(
+                    `\nYou can install manually: cd ${config.projectName} && ${getInstallCommand(config.pm)} && ${getRunCommand(config.pm)} dev\n`
+                )
+            );
+        }
 
     } catch (error) {
        

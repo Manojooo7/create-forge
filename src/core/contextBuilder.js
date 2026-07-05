@@ -4,6 +4,8 @@
  * config fields themselves, plus resolver-bound helpers so templates can
  * ask "where does X live / what do I import" without hardcoding paths.
  */
+import path from 'node:path';
+
 import { resolvePath, resolveImport, getBaseAlias } from './pathResolver.js';
 import { resolveRoutePath, resolveShellPath, hasRouter } from './routerResolver.js';
 
@@ -12,11 +14,14 @@ import { resolveRoutePath, resolveShellPath, hasRouter } from './routerResolver.
  * @returns {object} context to pass into renderTemplate/renderTemplateFile
  */
 export function buildContext(config) {
-  const { bundler, router, folderStructure, language } = config;
+  const { bundler, router, folderStructure, language, projectName } = config;
 
   return {
     ...config,
     isTypeScript: language === 'typescript',
+    // `projectName` may be a path (e.g. './apps/foo' or an absolute path) -
+    // this is the sanitized basename for package.json `name`, <title>, etc.
+    packageName: path.basename(projectName),
     baseAlias: getBaseAlias(),
     hasRouter: hasRouter(bundler),
 

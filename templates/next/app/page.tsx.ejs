@@ -1,0 +1,10 @@
+export default function Home() {
+  return (
+    <main<% if (tailwind) { %> className="flex min-h-screen flex-col items-center justify-center gap-2"<% } %>>
+      <h1>Welcome to <%= packageName %></h1>
+      <p>
+        Edit <code>src/app/page.<%= isTypeScript ? 'tsx' : 'jsx' %></code> to get started.
+      </p>
+    </main>
+  );
+}

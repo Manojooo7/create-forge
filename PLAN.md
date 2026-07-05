@@ -5,7 +5,7 @@
 **Developer:** Manoj (sole developer — planning, architecture, implementation)
 **Predecessor:** Prototyped earlier as `create-stackit`; superseded by the more structured `create-forge` architecture.
 **Timeline:** 14 weeks, 4 phases.
-**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Next up: Week 3 (bundler-specific templates + bundled shadcn + PM install step).
+**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Next up: Week 4 (Zustand + React Query templates; Atomic mapping; validate all 12 combos).
 
 ---
 
@@ -196,6 +196,45 @@ There is **no file/code yet that actually generates the project directory**. In 
 
 ---
 
+## 7b. Week 3 — Completed & Verified ✅ (2026-07-04)
+
+### Implemented files
+- **`src/core/templateWriter.js`** — shared `writeRenderedFile()` (render → `deriveForLanguage` → write, for TS/TSX templates) and `writePlainFile()` (render → write as-is, for HTML/CSS/`.d.ts`) helpers, used by every bundler-specific file writer so each one only lists *which* templates go *where*.
+- **`src/core/viteFiles.js`** + **`templates/vite/*.ejs`** — `index.html`, `vite.config.ts`, `src/main.tsx`, `src/App.tsx`, `src/vite-env.d.ts` (TS only), `src/index.css` (Tailwind only).
+- **`src/core/nextFiles.js`** + **`templates/next/**/*.ejs`** — `next.config.ts`, `next-env.d.ts` (TS only), `postcss.config.mjs` (Tailwind only), and the router shell/page for whichever router is selected (`app/layout`+`app/page`+`app/globals.css`, or `pages/_app`+`pages/_document`+`pages/index`+`styles/globals.css`) — placement comes from `RouterResolver`'s `shellPath()`/`routePath()`, never hardcoded.
+- **`src/core/shadcnFiles.js`** + **`templates/shadcn/*.tsx.ejs`** — all 17 locked shadcn/ui components (button, input, label, textarea, card, table, checkbox, radio-group, select, dialog, alert-dialog, sheet, dropdown-menu, popover, sonner, calendar, form), copied directly into `src/components/ui/` via PathResolver's `ui-component` logical type (Option B - no shadcn CLI install step). `form.tsx` is skipped when `forms=false` since it hard-depends on `react-hook-form`.
+- **`src/core/componentsJson.js`** + **`templates/core/components.json.ejs`** — builds `components.json` (shadcn CLI config) so a scaffolded project stays compatible with `npx shadcn add <component>` for anything beyond the locked 17. JSON built as a JS object then stringified (same pattern as `packageJson.js`/`tsConfig.js`).
+- **`src/core/installer.js`** — `installDependencies(projectRoot, pm)`: runs the PM-correct install command via `execa`, wrapped in an `ora` spinner. Added `execa`+`ora` as dependencies.
+- **`src/cli.js`** — now calls `installDependencies()` after `generateProject()`; on install failure, catches it locally (doesn't hard-fail the CLI) and prints a "you can install manually" hint instead of the success hint.
+- **`src/prompt.js`** — `shadcn=true` now forces `tailwind=true` (shadcn components are styled entirely with Tailwind utility classes + CSS variables and render unstyled without it - was a latent bug, this closes it).
+- **`src/core/packageJson.js`** — added `@types/node` for *any* TypeScript project (not just Next - `vite.config.ts` needs it too for `node:path`/`__dirname`); added `@tailwindcss/postcss`+`postcss` for Next+Tailwind; added the 9 Radix packages + `class-variance-authority` for `shadcn=true`.
+- **`src/core/tsConfig.js`** — `jsx` is now `'preserve'` for Next (was `'react-jsx'` for both bundlers) - Next requires `preserve` and was silently rewriting the generated `tsconfig.json` on first build otherwise; also added `.next/types/**/*.ts` to Next's `include` for the same reason (avoid Next's auto-mutation).
+- **`src/core/contextBuilder.js`** / **`src/core/packageJson.js`** — added `packageName` (`path.basename(projectName)`), used for `package.json` `name`, `<title>`, and READMEs. Fixes a real Week 1/2 bug: passing an absolute/nested path as the project name previously leaked the full path into the npm package name and page title.
+
+### Verified (real installs + real builds, not just unit tests)
+- **Vite**: TS+Tailwind and JS+no-addons both `npm install` clean, `tsc --noEmit` clean, `vite build` succeeds, `vite dev` boots and serves the correct HTML/Tailwind-styled page.
+- **Next App Router** and **Next Pages Router**: TS and JS, both build clean via `next build` (including static page generation), `next dev` boots and serves correct SSR HTML.
+- **shadcn (all 17 components)**: a real Next App Router page importing and rendering all 17 components (including a live `react-hook-form` + `FormField` wiring) passes `tsc --noEmit`, `next build`, and serves correctly via `next dev` - this is what caught two real bugs (see below). Also verified for Vite (TS and JS) with `tsc --noEmit` + `vite build` succeeding and the Tailwind CSS output growing from ~4KB to ~31KB (confirms the component utility classes + theme variables are actually being picked up).
+- **PM install step**: real end-to-end `node bin/index.js <name> ...` run installs dependencies automatically with a spinner and prints the correct next-step hint; verified `node_modules`+lockfile land in the scaffolded project.
+- `node --test` - still 6 files, all passing; `generate.test.js` extended with assertions for the new Vite/Next/shadcn file sets.
+- `npm run lint` clean throughout.
+
+### Bugs caught by real installs/builds (not caught by unit tests)
+- **react-day-picker API drift**: `calendar.tsx` was first written against a remembered classNames key (`caption`) that doesn't exist in the installed `react-day-picker@10` - real key is `month_caption`. Caught by `tsc --noEmit` against the actually-installed package types, not by any hand-written assertion.
+- **Next auto-rewriting tsconfig.json**: first `next build` silently changed `jsx: "react-jsx"` → `"preserve"` and added `.next/types/**/*.ts` to `include`. Fixed at the source (`tsConfig.js`) so the generated file is already correct and Next doesn't need to touch it.
+- **`next-env.d.ts` written for JS projects**: copy-paste from the TS-gated `vite-env.d.ts` pattern was missed for `next-env.d.ts` (a TS-only artifact); fixed to gate on `context.isTypeScript`.
+- **`@types/node` missing for Vite+TS**: `vite.config.ts` uses `node:path`/`__dirname`, but `@types/node` was only conditioned on `bundler === 'next'`. `vite build` succeeded anyway (Vite shims `__dirname` when bundling config), but `tsc --noEmit` failed. Fixed to add `@types/node` for any TypeScript project.
+- **shadcn implies Tailwind**: `shadcn=true` with `tailwind=false` would have shipped components styled with Tailwind utility classes but no Tailwind pipeline to process them (silently broken, unstyled output). Fixed by forcing `tailwind=true` whenever `shadcn=true` in `prompt.js`.
+- **Project name leaking into package.json/titles**: passing an absolute or nested path as the project name (e.g. a full scratch directory path) was used verbatim as the npm package `name` and HTML `<title>` - invalid/ugly. Fixed with a `packageName` (basename) derived field used everywhere display/package-name text is needed, while directory resolution still uses the full path the user gave.
+
+### Known gaps / carried forward
+- Zustand store templates and React Query client wiring are still not generated (`stateManagement`/`tanstackQuery` only affect `package.json` dependencies so far) - Week 4 per the roadmap, unchanged.
+- Atomic folder structure still throws "not yet implemented" from `PathResolver` - Week 4, unchanged.
+- `sonner.tsx`'s `Toaster` is deliberately simplified vs. upstream shadcn (no `next-themes` dark-mode wiring) since dark-mode/theming isn't in the locked v1.0 feature set; the `.dark` CSS variant is present in the shipped theme CSS but nothing toggles it yet.
+- `package.json` dependency versions are still hand-picked pins (unchanged from Week 2 note); the new Radix/shadcn-adjacent packages are pinned to `'latest'` rather than a specific version, which is a slightly bigger drift risk than the hand-pinned framework versions - worth revisiting before 1.0.
+
+---
+
 ## 8. The 12 Structural Combinations
 
 Validation target for Phase 1. Six TS combos hand-tested; JS spot-checked.
@@ -224,7 +263,7 @@ Phase 1 (W1–4)  Core scaffolding engine
   W2  ✅ PathResolver + RouterResolver + type-strip pipeline + EJS renderer
       ✅ filesystem writer + core templates (package.json/tsconfig|jsconfig/.gitignore/README/lib-utils)
       ✅ fixed --no-x negation for addon flags
-  W3  → Bundler templates (Vite/Next entry files) + bundled shadcn (17) + PM install step
+  W3  ✅ Bundler templates (Vite/Next entry files) + bundled shadcn (17) + PM install step
   W4  → Zustand + React Query templates; add Atomic mapping to PathResolver
       → Validate all 12 combos (6 TS hand-tested, JS spot-checked)
 
@@ -248,7 +287,7 @@ Phase 4 (W12–14) Testing, docs, publish
 
 - [ ] All 12 structural combos scaffold a working project end-to-end.
 - [ ] TS templates + mechanical JS derivation via `detype` for every template.
-- [ ] 17 shadcn components bundled and functional.
+- [x] 17 shadcn components bundled and functional.
 - [ ] Zustand + React Query + React Hook Form/Zod wired correctly.
 - [ ] CRUD generator produces working modules for all 5 test entities across both folder structures.
 - [ ] ESLint + Prettier + Husky + CI/CD + VS Code settings included in output.
@@ -259,4 +298,4 @@ Phase 4 (W12–14) Testing, docs, publish
 
 ---
 
-*Last updated: end of Week 2 (entering Week 3).*
+*Last updated: end of Week 3 (entering Week 4).*
