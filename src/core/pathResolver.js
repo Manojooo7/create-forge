@@ -3,16 +3,23 @@
  * Maps a logical type (+ feature/name) to a physical path relative to `src/`.
  * Generators must never hardcode paths - always ask this module.
  *
- * Structure mappings are kept in separate tables (MODULAR_MAP now,
- * ATOMIC_MAP added in Week 4) so adding atomic support is additive:
- * resolvePath() already dispatches on `structure`.
+ * Structure mappings are kept in separate tables (MODULAR_MAP, ATOMIC_MAP)
+ * so adding a structure is additive: resolvePath() just dispatches on
+ * `structure` and callers never change.
  */
 
 // Fixed regardless of structure (locked decision: lib/utils.ts fixed location,
-// base alias @/* -> src/* identical in both structures).
+// base alias @/* -> src/* identical in both structures). Root-level concerns
+// (auth store, query client, api client layer) live in the same place no
+// matter which folder structure is chosen - only per-feature CRUD output
+// (MODULAR_MAP / ATOMIC_MAP below) actually varies by structure.
 const FIXED_MAP = {
   'lib-utils': () => 'lib/utils',
   'query-client': () => 'lib/queryClient',
+  'auth-store': () => 'store/authStore',
+  axios: () => 'lib/axios',
+  'api-client': () => 'lib/apiClient',
+  case: () => 'lib/case',
 };
 
 const MODULAR_MAP = {
@@ -27,8 +34,23 @@ const MODULAR_MAP = {
   'ui-component': ({ name }) => `components/ui/${name}`,
 };
 
+// Atomic ("design-system") groups by type first, feature second - the
+// opposite of Modular's feature-first `features/<feature>/<type>/...`.
+// 'ui-component' deliberately stays at `components/ui/<name>` in both maps:
+// it's the shadcn CLI's own convention (see componentsJson.js aliases.ui),
+// and every shadcn template already resolves cross-imports dynamically via
+// importPath('ui-component', ...) rather than hardcoding the path, so this
+// costs nothing to keep consistent across structures.
 const ATOMIC_MAP = {
-  // Populated in Week 4 once the modular pattern is proven.
+  component: ({ feature, name }) => `components/${feature}/${name}`,
+  hook: ({ feature, name }) => `hooks/${feature}/${name}`,
+  service: ({ feature }) => `services/${feature}.service`,
+  types: ({ feature }) => `types/${feature}.types`,
+  validation: ({ feature }) => `validation/${feature}`,
+  columns: ({ feature }) => `columns/${feature}`,
+  filters: ({ feature }) => `filters/${feature}`,
+  store: ({ feature }) => `store/${feature}Store`,
+  'ui-component': ({ name }) => `components/ui/${name}`,
 };
 
 const STRUCTURE_MAPS = {
@@ -64,11 +86,6 @@ export function resolvePath({ structure, logicalType, feature, name } = {}) {
 
   const resolver = map[logicalType];
   if (!resolver) {
-    if (structure === 'atomic') {
-      throw new Error(
-        `resolvePath: atomic structure not yet implemented (logicalType "${logicalType}") - planned for Week 4`
-      );
-    }
     throw new Error(
       `resolvePath: unknown logicalType "${logicalType}" for structure "${structure}"`
     );

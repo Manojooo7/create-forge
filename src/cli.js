@@ -21,6 +21,8 @@ export async function cli() {
         .option('--language <language>', 'Language: typescript or javascript')
         .option('--folder-structure <structure>', 'Folder structure: modular or atomic')
         .option('--state-management <state>', 'State: zustand or redux')
+        .option('--api-client', 'Include API client (axios + interceptors); requires zustand')
+        .option('--no-api-client', 'Exclude API client')
         .option('--tanstack-query', 'Include Tanstack Query')
         .option('--no-tanstack-query', 'Exclude Tanstack Query')
         .option('--forms', 'Include React Hook Form + Zod')
@@ -88,6 +90,7 @@ export async function cli() {
         console.log(`  ${chalk.gray('Package Manager')}  ${config.pm}`);
         console.log(`  ${chalk.gray('Folder Structure')} ${config.folderStructure}`);
         console.log(`  ${chalk.gray('State Management')} ${config.stateManagement}`);
+        console.log(`  ${chalk.gray('API Client')}       ${config.apiClient ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('React Query')}      ${config.tanstackQuery ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('React Hook Form')}  ${config.forms ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('Tailwind CSS')}     ${config.tailwind ? '✓' : '✗'}`);

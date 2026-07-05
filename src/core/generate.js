@@ -19,6 +19,8 @@ import { getInstallCommand, getRunCommand, getLockfileName, allLockfileNames } f
 import { writeViteFiles } from './viteFiles.js';
 import { writeNextFiles } from './nextFiles.js';
 import { writeShadcnFiles } from './shadcnFiles.js';
+import { writeZustandFiles } from './zustandFiles.js';
+import { writeApiClientFiles } from './apiClientFiles.js';
 
 const TEMPLATES_DIR = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../templates');
 const CORE_TEMPLATES_DIR = path.join(TEMPLATES_DIR, 'core');
@@ -89,6 +91,32 @@ export async function generateProject(config) {
     language: config.language,
   });
   await writeProjectFile(projectRoot, path.join('src', derivedUtilsFilename), derivedUtilsSource);
+
+  // src/lib/queryClient.ts (fixed location) -> only when React Query is on.
+  if (config.tanstackQuery) {
+    const queryClientSource = await renderTemplateFile(
+      path.join(CORE_TEMPLATES_DIR, 'lib/queryClient.ts.ejs'),
+      context
+    );
+    const queryClientBase = context.path('query-client'); // 'lib/queryClient'
+    const { source: derivedQueryClientSource, filename: derivedQueryClientFilename } = await deriveForLanguage({
+      source: queryClientSource,
+      tsFilename: `${queryClientBase}.ts`,
+      language: config.language,
+    });
+    await writeProjectFile(projectRoot, path.join('src', derivedQueryClientFilename), derivedQueryClientSource);
+  }
+
+  // src/store/authStore.ts (fixed location) -> only when Zustand is on.
+  if (config.stateManagement === 'zustand') {
+    await writeZustandFiles(projectRoot, context);
+  }
+
+  // src/lib/axios.ts + apiClient.ts + case.ts -> only when the API client
+  // addon is on (hard-requires zustand, enforced during config resolution).
+  if (config.apiClient) {
+    await writeApiClientFiles(projectRoot, context);
+  }
 
   // Bundler-specific entry files.
   if (config.bundler === 'vite') {

@@ -1,0 +1,53 @@
+/**
+ * Deep, recursive snake_case -> camelCase converter for arbitrary nested
+ * objects/arrays. The default path for API responses - no config needed for
+ * the common case.
+ */
+export function toCamelCase<T = unknown>(data: unknown): T {
+  if (Array.isArray(data)) {
+    return data.map((item) => toCamelCase(item)) as T;
+  }
+  if (data !== null && typeof data === 'object' && !(data instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(data as Record<string, unknown>).map(([key, value]) => [
+        snakeToCamelKey(key),
+        toCamelCase(value),
+      ])
+    ) as T;
+  }
+  return data as T;
+}
+
+function snakeToCamelKey(key: string): string {
+  return key.replace(/_([a-z0-9])/g, (_match, char: string) => char.toUpperCase());
+}
+
+/** Cast/rename function applied to a single value during remapKeys(). */
+export type CastFn = (value: unknown) => unknown;
+
+/**
+ * Explicit rename (and optional cast) for the cases `toCamelCase` can't
+ * infer - e.g. renaming a field to something other than its literal
+ * camelCase equivalent, or coercing its type on the way in. `mapping` is an
+ * array of `[fromKey, toKey, castFn?]` tuples rather than a `{from: to}`
+ * object, so renaming and casting share one config shape instead of two.
+ *
+ * Usage:
+ *   remapKeys(response, [
+ *     ['dob', 'dateOfBirth', (v) => new Date(v as string)],
+ *     ['usr_name', 'username'],
+ *   ])
+ */
+export function remapKeys<T = Record<string, unknown>>(
+  data: Record<string, unknown>,
+  mapping: Array<[string, string, CastFn?]>
+): T {
+  const result: Record<string, unknown> = { ...data };
+  for (const [fromKey, toKey, castFn] of mapping) {
+    if (!(fromKey in data)) continue;
+    const value = data[fromKey];
+    delete result[fromKey];
+    result[toKey] = castFn ? castFn(value) : value;
+  }
+  return result as T;
+}

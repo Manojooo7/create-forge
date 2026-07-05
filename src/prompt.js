@@ -103,6 +103,43 @@ export async function getConfig(projectName, flags) {
             });
         }
 
+        // API client (axios + interceptors) - asked unconditionally, regardless
+        // of the stateManagement answer above. It hard-requires Zustand (the
+        // refresh interceptor calls useAuthStore.getState().clearUser()), so
+        // agreeing here can override the stateManagement choice - see cascade
+        // below. See PLAN.md §7c for the full locked design.
+        if (flags.apiClient === undefined) {
+            config.apiClient = await confirm({
+                message: 'Include API client (axios + interceptors)?',
+                default: false,
+            });
+        } else {
+            config.apiClient = flags.apiClient;
+        }
+
+        if (config.apiClient && config.stateManagement !== 'zustand') {
+            if (flags.apiClient === undefined) {
+                // Interactive: the question above was just answered live, so
+                // cascade through an explicit second confirm rather than
+                // silently switching state management libraries underneath
+                // whatever the user picked.
+                const acceptsZustand = await confirm({
+                    message: 'API client requires Zustand for auth state - switch state management to Zustand?',
+                    default: true,
+                });
+                if (acceptsZustand) {
+                    config.stateManagement = 'zustand';
+                } else {
+                    config.apiClient = false;
+                }
+            } else {
+                // Flag-driven: --api-client was passed explicitly with no live
+                // prompt to cascade through - force zustand silently, same
+                // convention as shadcn -> tailwind below.
+                config.stateManagement = 'zustand';
+            }
+        }
+
         // Optional features
         // flags.x is `undefined` when neither --x nor --no-x was passed (prompt),
         // and a real boolean when either was passed (respect it, no prompt).
