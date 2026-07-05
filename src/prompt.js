@@ -97,7 +97,7 @@ export async function getConfig(projectName, flags) {
                 message: 'Choose state management:',
                 choices: [
                 { name: 'Zustand', value: 'zustand' },
-                { name: 'Redux Toolkit', value: 'redux' },
+                // { name: 'Redux Toolkit', value: 'redux' },
                 { name: 'None', value: 'none' },
                 ],
             });

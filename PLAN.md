@@ -32,6 +32,7 @@ These are final for 1.0. Locked before implementation to avoid churn.
 | **UI framework** | shadcn/ui only | **Option B**: 17 components pre-bundled (copied directly into templates), NOT installed via CLI |
 | **State management** | Zustand only | Redux Toolkit deferred as future additive option |
 | **Data fetching** | React Query v5 | — |
+| **API client** | axios (opt-in) | New dedicated `--api-client` flag, independent of `--tanstack-query`. Generates `src/lib/axios.ts` (interceptor: auth header, single-flight refresh-on-401, redirect-to-login) + `src/lib/apiClient.ts` (sonner toast-aware wrapper) + `src/lib/case.ts` (case-conversion utils). **Only generated when `stateManagement === 'zustand'`** — the refresh interceptor calls `useAuthStore.getState().clearUser()`, so with `redux` (deferred) or `none` selected, the flag is unavailable/ignored. Design locked 2026-07-05, not yet implemented — see §7c. |
 | **Forms / validation** | React Hook Form v7 + Zod v3 | — |
 | **Language** | TypeScript + JavaScript | TS authored once; JS derived mechanically via `detype` (no dual templates) |
 | **Folder structures** | Modular + Atomic | **Modular built first**; Atomic added after PathResolver pattern proven |
@@ -77,6 +78,7 @@ Build the engine that turns user config into an actual project on disk.
 - **Bundler templates** — Vite and Next.js (App + Pages).
 - **Bundled shadcn** — 17 components copied directly into templates.
 - **Zustand + React Query templates.**
+- **API client addon** (design locked, see §7c) — axios interceptor + toast-aware `apiClient` wrapper + case-conversion utils, gated behind new `--api-client` flag, requires `stateManagement === 'zustand'`.
 - **Validation target:** all **12 structural combinations** — 6 TS combos hand-tested, JS spot-checked.
 
 ### Phase 2 — CRUD Generator (Weeks 5–8)
@@ -235,6 +237,39 @@ There is **no file/code yet that actually generates the project directory**. In 
 
 ---
 
+## 7c. API Client Addon — Design Locked (2026-07-05), Not Yet Implemented
+
+Scope agreed with user; implementation deferred to a later Week 4 session.
+
+### Gating
+- New **dedicated addon flag**: `--api-client` / `--no-api-client` (own prompt question, not folded into `--tanstack-query`) — a project can want axios without React Query, or vice versa.
+- **Hard requirement:** only generated when `stateManagement === 'zustand'`. The refresh-and-redirect flow calls `useAuthStore.getState().clearUser()`, so there is no fallback path for `none`. (Redux Toolkit's `select` choice is commented out in `src/prompt.js` for now, since no redux templates exist yet — `stateManagement` is effectively a `zustand` / `none` choice until redux is built post-1.0.)
+- **Prompt flow (revised 2026-07-05)** — the `--api-client` question is asked **unconditionally**, regardless of the `stateManagement` answer already given (it is *not* skipped like the Next-only router question). Cascade in `prompt.js`, after the existing optional-features block:
+  1. Ask `Include API client (axios + interceptors)?` (or read `flags.apiClient` if explicitly passed) — same undefined-vs-boolean convention as the other addon flags.
+  2. If the answer is `true` **and** `config.stateManagement !== 'zustand'`:
+     - **Interactive path** (`flags.apiClient === undefined`, i.e. the user answered the prompt live): ask a second confirm — `API client requires Zustand for auth state — switch state management to Zustand?` (default `true`). Accept → `config.stateManagement = 'zustand'`. Decline → `config.apiClient = false` (state management stays whatever the user originally picked; no API client files generated).
+     - **Flag path** (`--api-client` passed explicitly on the CLI with no live prompt to cascade through): force `config.stateManagement = 'zustand'` silently — same silent-override convention already used for `shadcn → tailwind`.
+  3. If `config.stateManagement === 'zustand'` already, no second question — just proceed.
+
+### Files to generate (under PathResolver, modular structure first)
+- **`src/lib/axios.ts`** — configured axios instance. Request interceptor attaches `Authorization: Bearer <token>` from `localStorage` (key derived from `packageName`, not hardcoded like the reference `legatio_token`); strips the default `Content-Type` for `FormData` bodies. Response interceptor: single in-flight `POST /auth/refresh` shared across concurrent 401s, retries the original request once, redirects to `/login` and clears the auth store on refresh failure. Exports `getAuthToken`/`setAuthToken`/`clearAuthToken` and `extractErrorMessage(error, fallback)`.
+- **`src/lib/apiClient.ts`** — thin wrapper over the axios instance adding **opt-in** `sonner` toasts (`loading`/`success`/`error` per call, errors toast by default unless `silent: true`), a `validate` post-response hook, and a `raw` option to get the full response instead of `.data`. Exposes `apiClient.get/post/put/patch/delete`.
+- **`src/lib/case.ts`** — two case-conversion utilities:
+  - `toCamelCase(data)` — deep, recursive snake_case → camelCase auto-converter for arbitrary nested objects/arrays (the default path — no config needed for the common case).
+  - `remapKeys(data, mapping)` — explicit control for the cases `toCamelCase` can't infer. `mapping` is an **array of `[fromKey, toKey, castFn?]` tuples** (a 2D array, as requested) rather than a `{from: to}` object — the optional third tuple element is a cast function (e.g. string→number, string→Date), so renaming and type-casting share one config shape instead of two.
+
+### Bundler-specific env var handling (not present in the reference code, must branch on `context.bundler`)
+- Vite: `import.meta.env.VITE_API_BASE_URL ?? '/api'`
+- Next: `process.env.NEXT_PUBLIC_API_BASE_URL ?? '/api'`
+
+### package.json impact
+- `axios` becomes a new conditional dependency, added only when `--api-client` is on (not part of the always-on locked dependency list in §2's "Additional locked dependencies").
+
+### Open items for implementation time
+- Whether `case.ts` also needs an inverse `toSnakeCase()` for request bodies going *out* to snake_case APIs (not yet requested, worth asking before building).
+
+---
+
 ## 8. The 12 Structural Combinations
 
 Validation target for Phase 1. Six TS combos hand-tested; JS spot-checked.
@@ -265,6 +300,7 @@ Phase 1 (W1–4)  Core scaffolding engine
       ✅ fixed --no-x negation for addon flags
   W3  ✅ Bundler templates (Vite/Next entry files) + bundled shadcn (17) + PM install step
   W4  → Zustand + React Query templates; add Atomic mapping to PathResolver
+      → API client addon (axios + apiClient + case utils) — design locked §7c, gated `--api-client`, requires zustand
       → Validate all 12 combos (6 TS hand-tested, JS spot-checked)
 
 Phase 2 (W5–8)  CRUD generator
@@ -289,6 +325,7 @@ Phase 4 (W12–14) Testing, docs, publish
 - [ ] TS templates + mechanical JS derivation via `detype` for every template.
 - [x] 17 shadcn components bundled and functional.
 - [ ] Zustand + React Query + React Hook Form/Zod wired correctly.
+- [ ] API client addon (axios interceptor + toast-aware apiClient + case-conversion utils) implemented per §7c, gated behind `--api-client` and `stateManagement === 'zustand'`.
 - [ ] CRUD generator produces working modules for all 5 test entities across both folder structures.
 - [ ] ESLint + Prettier + Husky + CI/CD + VS Code settings included in output.
 - [ ] Full matrix (12 combos × 3 PMs) passes.
@@ -298,4 +335,4 @@ Phase 4 (W12–14) Testing, docs, publish
 
 ---
 
-*Last updated: end of Week 3 (entering Week 4).*
+*Last updated: end of Week 3 (entering Week 4); API client addon design locked 2026-07-05, see §7c.*
