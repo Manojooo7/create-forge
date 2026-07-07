@@ -16,6 +16,8 @@ export async function cli() {
         .version('0.1.0')
         .argument('[project-name]', 'Project directory name')
         .option('--bundler <bundler>', 'Bundler: vite or next')
+        .option('--recommended', 'Use the recommended addon bundle for the chosen bundler')
+        .option('--no-recommended', 'Use full custom step-by-step setup')
         .option('--router <router>', 'Router: app or pages (Next.js only)')
         .option('--pm <pm>', 'Package manager: npm, pnpm, or yarn')
         .option('--language <language>', 'Language: typescript or javascript')
@@ -83,6 +85,7 @@ export async function cli() {
         console.log(chalk.blue.bold('\n📋 Project Configuration Summary:\n'));
         console.log(`  ${chalk.gray('Project Name')}     ${config.projectName}`);
         console.log(`  ${chalk.gray('Bundler')}          ${config.bundler}`);
+        console.log(`  ${chalk.gray('Setup Type')}       ${config.recommended ? 'Recommended' : 'Custom'}`);
         if (config.bundler === 'next') {
             console.log(`  ${chalk.gray('Router')}           ${config.router}`);
         }

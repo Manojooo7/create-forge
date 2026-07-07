@@ -2,6 +2,29 @@ import { confirm, input, select } from "@inquirer/prompts";
 import { detectPM } from "./core/pmadapter.js";
 import { ExitPromptError } from "./lib/promptError.js";
 
+// Fixed addon bundle applied when the user picks "Recommended" setup instead
+// of walking through every question. Folder structure and shadcn are
+// deliberately excluded - those stay live prompts in both setup types.
+const RECOMMENDED_DEFAULTS = {
+    next: {
+        router: 'app',
+        language: 'typescript',
+        stateManagement: 'zustand',
+        apiClient: true,
+        tanstackQuery: true,
+        forms: true,
+        tailwind: true,
+    },
+    vite: {
+        language: 'typescript',
+        stateManagement: 'zustand',
+        apiClient: true,
+        tanstackQuery: true,
+        forms: true,
+        tailwind: true,
+    },
+};
+
 export async function getConfig(projectName, flags) {
     const config = {};
     const detectedPM = detectPM();
@@ -31,10 +54,31 @@ export async function getConfig(projectName, flags) {
             })
         }
 
+        // Setup type: Recommended (bundler-specific fixed bundle) vs Custom
+        // (today's full question-by-question flow). Bundler-specific because
+        // the recommended bundle differs between Next and Vite, so this has
+        // to be resolved after the bundler question, before anything else.
+        if (flags.recommended === undefined) {
+            const setupType = await select({
+                message: 'Setup type:',
+                choices: [
+                    { name: `Recommended (${config.bundler === 'next' ? 'Next.js' : 'Vite'} best-practice bundle)`, value: 'recommended' },
+                    { name: 'Custom (choose every option)', value: 'custom' },
+                ],
+            });
+            config.recommended = setupType === 'recommended';
+        } else {
+            config.recommended = flags.recommended;
+        }
+
+        const recommendedDefaults = RECOMMENDED_DEFAULTS[config.bundler];
+
         // Router (Next.js only, conditional)
         if(config.bundler === 'next'){
             if(flags.router){
                 config.router = flags.router;
+            }else if (config.recommended) {
+                config.router = recommendedDefaults.router;
             }else{
                 config.router = await select({
                     message: 'Choose A Router',
@@ -51,6 +95,8 @@ export async function getConfig(projectName, flags) {
         // Package Manager
         if (flags.pm) {
             config.pm = flags.pm;
+        } else if (config.recommended) {
+            config.pm = detectedPM;
         } else {
             config.pm = await select({
                 message: 'Choose a package manager:',
@@ -66,6 +112,8 @@ export async function getConfig(projectName, flags) {
         // Language
         if (flags.language) {
             config.language = flags.language;
+        } else if (config.recommended) {
+            config.language = recommendedDefaults.language;
         } else {
             config.language = await select({
                 message: 'Choose a language:',
@@ -92,6 +140,8 @@ export async function getConfig(projectName, flags) {
         // State management
         if (flags.stateManagement) {
             config.stateManagement = flags.stateManagement;
+        } else if (config.recommended) {
+            config.stateManagement = recommendedDefaults.stateManagement;
         } else {
             config.stateManagement = await select({
                 message: 'Choose state management:',
@@ -108,17 +158,19 @@ export async function getConfig(projectName, flags) {
         // refresh interceptor calls useAuthStore.getState().clearUser()), so
         // agreeing here can override the stateManagement choice - see cascade
         // below. See PLAN.md §7c for the full locked design.
-        if (flags.apiClient === undefined) {
+        if (flags.apiClient !== undefined) {
+            config.apiClient = flags.apiClient;
+        } else if (config.recommended) {
+            config.apiClient = recommendedDefaults.apiClient;
+        } else {
             config.apiClient = await confirm({
                 message: 'Include API client (axios + interceptors)?',
                 default: false,
             });
-        } else {
-            config.apiClient = flags.apiClient;
         }
 
         if (config.apiClient && config.stateManagement !== 'zustand') {
-            if (flags.apiClient === undefined) {
+            if (flags.apiClient === undefined && !config.recommended) {
                 // Interactive: the question above was just answered live, so
                 // cascade through an explicit second confirm rather than
                 // silently switching state management libraries underneath
@@ -133,9 +185,10 @@ export async function getConfig(projectName, flags) {
                     config.apiClient = false;
                 }
             } else {
-                // Flag-driven: --api-client was passed explicitly with no live
-                // prompt to cascade through - force zustand silently, same
-                // convention as shadcn -> tailwind below.
+                // Flag-driven (or recommended-mode default conflicting with an
+                // explicit --state-management override): no live prompt to
+                // cascade through - force zustand silently, same convention
+                // as shadcn -> tailwind below.
                 config.stateManagement = 'zustand';
             }
         }
@@ -144,31 +197,37 @@ export async function getConfig(projectName, flags) {
         // flags.x is `undefined` when neither --x nor --no-x was passed (prompt),
         // and a real boolean when either was passed (respect it, no prompt).
 
-        if (flags.tanstackQuery === undefined) {
+        if (flags.tanstackQuery !== undefined) {
+            config.tanstackQuery = flags.tanstackQuery;
+        } else if (config.recommended) {
+            config.tanstackQuery = recommendedDefaults.tanstackQuery;
+        } else {
             config.tanstackQuery = await confirm({
                 message: 'Include Tanstack Query?',
                 default: false,
             });
-        } else {
-            config.tanstackQuery = flags.tanstackQuery;
         }
 
-        if (flags.forms === undefined) {
+        if (flags.forms !== undefined) {
+            config.forms = flags.forms;
+        } else if (config.recommended) {
+            config.forms = recommendedDefaults.forms;
+        } else {
             config.forms = await confirm({
                 message: 'Include React Hook Form + Zod?',
                 default: false,
             });
-        } else {
-            config.forms = flags.forms;
         }
 
-        if (flags.tailwind === undefined) {
+        if (flags.tailwind !== undefined) {
+            config.tailwind = flags.tailwind;
+        } else if (config.recommended) {
+            config.tailwind = recommendedDefaults.tailwind;
+        } else {
             config.tailwind = await confirm({
                 message: 'Include Tailwind CSS?',
                 default: true,
             });
-        } else {
-            config.tailwind = flags.tailwind;
         }
 
         if (flags.shadcn === undefined) {
