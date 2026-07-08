@@ -107,6 +107,21 @@ export async function generateProject(config) {
     await writeProjectFile(projectRoot, path.join('src', derivedQueryClientFilename), derivedQueryClientSource);
   }
 
+  // src/lib/validation.ts (fixed location) -> only when forms addon is on.
+  if (config.forms) {
+    const validationSource = await renderTemplateFile(
+      path.join(CORE_TEMPLATES_DIR, 'lib/validation.ts.ejs'),
+      context
+    );
+    const validationBase = context.path('lib-validation'); // 'lib/validation'
+    const { source: derivedValidationSource, filename: derivedValidationFilename } = await deriveForLanguage({
+      source: validationSource,
+      tsFilename: `${validationBase}.ts`,
+      language: config.language,
+    });
+    await writeProjectFile(projectRoot, path.join('src', derivedValidationFilename), derivedValidationSource);
+  }
+
   // src/store/authStore.ts (fixed location) -> only when Zustand is on.
   if (config.stateManagement === 'zustand') {
     await writeZustandFiles(projectRoot, context);

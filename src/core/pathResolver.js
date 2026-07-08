@@ -15,6 +15,11 @@
 // (MODULAR_MAP / ATOMIC_MAP below) actually varies by structure.
 const FIXED_MAP = {
   'lib-utils': () => 'lib/utils',
+  // Shared, reusable zod primitives (emailSchema, passwordSchema, ...) - not
+  // to be confused with the per-feature `validation` logical type below,
+  // which is per-feature CRUD output (Phase 2) and lives at a
+  // structure-dependent path instead.
+  'lib-validation': () => 'lib/validation',
   'query-client': () => 'lib/queryClient',
   'auth-store': () => 'store/authStore',
   axios: () => 'lib/axios',
