@@ -1,10 +1,9 @@
 /**
  * generate
- * Orchestrates Week 2's core scaffolding: creates the project directory and
- * writes the bundler-agnostic core files (package.json, ts/jsconfig,
- * .gitignore, README, lib/utils). Bundler-specific templates (Vite/Next
- * entry files, shadcn components, Zustand/React Query wiring) land in
- * Weeks 3-4 and will reuse this same render -> derive -> write pipeline.
+ * Orchestrates project scaffolding: creates the project directory, writes
+ * the bundler-agnostic core files (package.json, ts/jsconfig, .gitignore,
+ * README, lib/utils), then dispatches to the bundler-specific file writer
+ * (Vite entry files; Next.js App/Pages Router land in a Week 3 follow-up).
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,10 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { buildContext } from './contextBuilder.js';
 import { buildPackageJson } from './packageJson.js';
 import { buildTsConfig, buildJsConfig } from './tsConfig.js';
+import { buildComponentsJson } from './componentsJson.js';
 import { renderTemplateFile } from './renderer.js';
 import { deriveForLanguage } from './typeStrip.js';
 import { ensureEmptyDir, writeProjectFile } from './fsWriter.js';
 import { getInstallCommand, getRunCommand, getLockfileName, allLockfileNames } from './pmadapter.js';
+import { writeViteFiles } from './viteFiles.js';
+import { writeNextFiles } from './nextFiles.js';
+import { writeShadcnFiles } from './shadcnFiles.js';
 
 const TEMPLATES_DIR = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../templates');
 const CORE_TEMPLATES_DIR = path.join(TEMPLATES_DIR, 'core');
@@ -34,6 +37,7 @@ export async function generateProject(config) {
     pkg: buildPackageJson(config),
     tsConfig: buildTsConfig(config),
     jsConfig: buildJsConfig(config),
+    componentsJson: buildComponentsJson(config),
     installCommand: getInstallCommand(config.pm),
     runCommand: getRunCommand(config.pm),
     lockfileName: getLockfileName(config.pm),
@@ -85,6 +89,22 @@ export async function generateProject(config) {
     language: config.language,
   });
   await writeProjectFile(projectRoot, path.join('src', derivedUtilsFilename), derivedUtilsSource);
+
+  // Bundler-specific entry files.
+  if (config.bundler === 'vite') {
+    await writeViteFiles(projectRoot, context);
+  } else if (config.bundler === 'next') {
+    await writeNextFiles(projectRoot, context);
+  }
+
+  if (config.shadcn) {
+    await writeProjectFile(
+      projectRoot,
+      'components.json',
+      await renderTemplateFile(path.join(CORE_TEMPLATES_DIR, 'components.json.ejs'), context)
+    );
+    await writeShadcnFiles(projectRoot, context);
+  }
 
   return projectRoot;
 }

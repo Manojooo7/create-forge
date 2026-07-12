@@ -142,7 +142,13 @@ export async function getConfig(projectName, flags) {
         } else {
             config.shadcn = flags.shadcn;
         }
- 
+
+        // shadcn components are styled entirely with Tailwind utility classes
+        // and CSS variables - they render unstyled without it, so it's implied.
+        if (config.shadcn) {
+            config.tailwind = true;
+        }
+
         return config;
 
     } catch (error) {

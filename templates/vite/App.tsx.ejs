@@ -1,0 +1,10 @@
+function App() {
+  return (
+    <div<% if (tailwind) { %> className="flex min-h-screen flex-col items-center justify-center gap-2"<% } %>>
+      <h1>Welcome to <%= packageName %></h1>
+      <p>Edit <code>src/App.<%= isTypeScript ? 'tsx' : 'jsx' %></code> to get started.</p>
+    </div>
+  );
+}
+
+export default App;
