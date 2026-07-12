@@ -2,6 +2,8 @@ import { Command } from "commander";
 import { getConfig } from "./prompt.js";
 import chalk from "chalk";
 import { ExitPromptError } from "./lib/promptError.js";
+import { generateProject } from "./core/generate.js";
+import { getInstallCommand, getRunCommand } from "./core/pmadapter.js";
 
 export async function cli(params) {
     
@@ -19,9 +21,13 @@ export async function cli(params) {
         .option('--folder-structure <structure>', 'Folder structure: modular or atomic')
         .option('--state-management <state>', 'State: zustand or redux')
         .option('--tanstack-query', 'Include Tanstack Query')
+        .option('--no-tanstack-query', 'Exclude Tanstack Query')
         .option('--forms', 'Include React Hook Form + Zod')
+        .option('--no-forms', 'Exclude React Hook Form + Zod')
         .option('--tailwind', 'Include Tailwind CSS')
+        .option('--no-tailwind', 'Exclude Tailwind CSS')
         .option('--shadcn', 'Include shadcn/ui components')
+        .option('--no-shadcn', 'Exclude shadcn/ui components')
         .parse(process.argv);
 
     const projectName = program.args[0];
@@ -35,9 +41,16 @@ export async function cli(params) {
         // Print summary before scaffolding
         printConfigSummary(config)
 
-        // TODO: Scaffold project
+        // Scaffold project (core files only for now - bundler/UI/state
+        // templates land in Weeks 3-4)
+        await generateProject(config);
+
         console.log(chalk.green.bold('\n✓ Project scaffolding ready!'));
-        console.log(chalk.gray(`Next: cd ${config.projectName} && npm install\n`));
+        console.log(
+            chalk.gray(
+                `Next: cd ${config.projectName} && ${getInstallCommand(config.pm)} && ${getRunCommand(config.pm)} dev\n`
+            )
+        );
 
     } catch (error) {
        

@@ -104,41 +104,43 @@ export async function getConfig(projectName, flags) {
         }
 
         // Optional features
+        // flags.x is `undefined` when neither --x nor --no-x was passed (prompt),
+        // and a real boolean when either was passed (respect it, no prompt).
 
-        if (!flags.tanstackQuery) {
+        if (flags.tanstackQuery === undefined) {
             config.tanstackQuery = await confirm({
                 message: 'Include Tanstack Query?',
                 default: false,
             });
         } else {
-            config.tanstackQuery = true;
+            config.tanstackQuery = flags.tanstackQuery;
         }
-    
-        if (!flags.forms) {
+
+        if (flags.forms === undefined) {
             config.forms = await confirm({
                 message: 'Include React Hook Form + Zod?',
                 default: false,
             });
         } else {
-            config.forms = true;
+            config.forms = flags.forms;
         }
-    
-        if (!flags.tailwind) {
+
+        if (flags.tailwind === undefined) {
             config.tailwind = await confirm({
                 message: 'Include Tailwind CSS?',
                 default: true,
             });
         } else {
-            config.tailwind = true;
+            config.tailwind = flags.tailwind;
         }
-    
-        if (!flags.shadcn) {
+
+        if (flags.shadcn === undefined) {
             config.shadcn = await confirm({
                 message: 'Include shadcn/ui components?',
                 default: false,
             });
         } else {
-            config.shadcn = true;
+            config.shadcn = flags.shadcn;
         }
  
         return config;

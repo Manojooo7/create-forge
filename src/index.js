@@ -12,4 +12,4 @@ export {
   isLockfile,
   isValidPM,
   getSupportedPMs,
-} from './core/pmAdapter';
+} from './core/pmadapter.js';
