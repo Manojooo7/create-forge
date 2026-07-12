@@ -1,0 +1,144 @@
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { useAuthStore } from '<%- importPath("auth-store") %>';
+
+/**
+ * Configured axios instance - the low-level transport layer.
+ *
+ * This is intentionally free of UI concerns (no toasts here). Cross-cutting
+ * request/response behaviour that should apply to *every* call lives in the
+ * interceptors below. UI feedback (loading / success / error toasts) is
+ * layered on top in `apiClient.ts`.
+ *
+ * Extend here for: request signing, retry, tracing headers, etc.
+ */
+
+const TOKEN_KEY = '<%= packageName %>_token';
+
+export const getAuthToken = () => localStorage.getItem(TOKEN_KEY);
+export const setAuthToken = (token: string) => localStorage.setItem(TOKEN_KEY, token);
+export const clearAuthToken = () => localStorage.removeItem(TOKEN_KEY);
+
+const API_BASE_URL =
+<% if (bundler === 'next') { -%>
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? '/api';
+<% } else { -%>
+  import.meta.env.VITE_API_BASE_URL ?? '/api';
+<% } -%>
+
+export const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 30_000,
+  withCredentials: true, // send/receive cookies; refresh_token is httpOnly
+  headers: { 'Content-Type': 'application/json' },
+});
+
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+// -- Request: attach auth token ---------------------------------------------
+api.interceptors.request.use((config) => {
+  const token = getAuthToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  // For multipart uploads, let axios/browser set Content-Type with the boundary.
+  // The instance default 'application/json' would otherwise stomp on it.
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  }
+  return config;
+});
+
+/**
+ * Single in-flight refresh promise. Multiple concurrent 401s share one
+ * POST /auth/refresh instead of stampeding the endpoint.
+ */
+let refreshPromise: Promise<string> | null = null;
+
+const isAuthPath = (url = '') =>
+  url.includes('/auth/login') || url.includes('/auth/refresh') || url.includes('/auth/logout');
+
+const requestRefresh = () => {
+  if (!refreshPromise) {
+    refreshPromise = api
+      .post('/auth/refresh')
+      .then((res) => {
+        const newToken = res?.data?.data?.access_token;
+        if (!newToken) throw new Error('Refresh response missing access_token');
+        setAuthToken(newToken);
+        return newToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+};
+
+const redirectToLogin = () => {
+  clearAuthToken();
+  useAuthStore.getState().clearUser();
+  if (window.location.pathname !== '/login') {
+    window.location.href = '/login';
+  }
+};
+
+// -- Response: refresh + retry on 401, surface errors otherwise -------------
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const original = (error.config ?? {}) as RetryableRequestConfig;
+    const status = error.response?.status;
+
+    // Only refresh-and-retry once, only for 401s on non-auth endpoints.
+    const shouldRefresh = status === 401 && !original._retry && !isAuthPath(original.url);
+
+    if (!shouldRefresh) {
+      // 401 from /auth/refresh = the refresh cookie is dead. Game over.
+      if (status === 401 && original.url?.includes('/auth/refresh')) {
+        redirectToLogin();
+      }
+      return Promise.reject(error);
+    }
+
+    original._retry = true;
+
+    try {
+      await requestRefresh();
+      // Re-issuing the request runs the request interceptor again, which
+      // attaches the freshly stored token. No need to mutate headers here.
+      return api.request(original);
+    } catch {
+      redirectToLogin();
+      return Promise.reject(error);
+    }
+  }
+);
+
+/**
+ * Pull a human-readable message out of an axios error, falling back through
+ * the common API error shapes before settling on a generic message.
+ */
+export function extractErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+  if (axios.isCancel(error)) return 'Request cancelled';
+
+  const axiosError = error as AxiosError<{ message?: string; error?: string; errors?: unknown }>;
+  const data = axiosError?.response?.data;
+  const nestedErrors = data?.errors;
+
+  const firstNestedError = Array.isArray(nestedErrors)
+    ? nestedErrors.find(Boolean)
+    : nestedErrors && typeof nestedErrors === 'object'
+      ? Object.values(nestedErrors).flat().find(Boolean)
+      : null;
+
+  return (
+    (firstNestedError as string) ||
+    data?.message ||
+    data?.error ||
+    (typeof data === 'string' ? data : null) ||
+    (error instanceof Error ? error.message : null) ||
+    fallback
+  );
+}

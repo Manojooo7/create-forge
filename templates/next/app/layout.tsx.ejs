@@ -2,6 +2,14 @@ import type { Metadata } from 'next';
 <% if (tailwind) { -%>
 import './globals.css';
 <% } -%>
+<% if (tanstackQuery) { -%>
+import { Providers } from './providers';
+<% } -%>
+<% if (shadcn) { -%>
+import { Toaster } from '<%- importPath("ui-component", { name: "sonner" }) %>';
+<% } else if (apiClient) { -%>
+import { Toaster } from 'sonner';
+<% } -%>
 
 export const metadata: Metadata = {
   title: '<%= packageName %>',
@@ -15,7 +23,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+<% if (tanstackQuery) { -%>
+        <Providers>{children}</Providers>
+<% } else { -%>
+        {children}
+<% } -%>
+<% if (shadcn || apiClient) { -%>
+        <Toaster richColors position='top-right'/>
+<% } -%>
+      </body>
     </html>
   );
 }

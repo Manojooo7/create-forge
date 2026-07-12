@@ -19,6 +19,15 @@ export function buildContext(config) {
   return {
     ...config,
     isTypeScript: language === 'typescript',
+    // Default addon flags so templates can reference them unconditionally
+    // (EJS throws on an undefined variable, not just a falsy one) even when
+    // a config object was built without going through prompt.js's full
+    // question set.
+    tanstackQuery: Boolean(config.tanstackQuery),
+    forms: Boolean(config.forms),
+    tailwind: Boolean(config.tailwind),
+    shadcn: Boolean(config.shadcn),
+    apiClient: Boolean(config.apiClient),
     // `projectName` may be a path (e.g. './apps/foo' or an absolute path) -
     // this is the sanitized basename for package.json `name`, <title>, etc.
     packageName: path.basename(projectName),

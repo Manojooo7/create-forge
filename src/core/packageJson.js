@@ -8,7 +8,8 @@ import path from 'node:path';
 import { getInstallCommand } from './pmadapter.js';
 
 export function buildPackageJson(config) {
-  const { projectName, bundler, language, stateManagement, tanstackQuery, forms, tailwind, shadcn } = config;
+  const { projectName, bundler, language, stateManagement, tanstackQuery, forms, tailwind, shadcn, apiClient } =
+    config;
   const packageName = path.basename(projectName);
   const isTypeScript = language === 'typescript';
 
@@ -34,6 +35,9 @@ export function buildPackageJson(config) {
   if (tanstackQuery) {
     dependencies['@tanstack/react-query'] = '^5.0.0';
   }
+  if (apiClient) {
+    dependencies.axios = 'latest';
+  }
   if (forms) {
     dependencies['react-hook-form'] = '^7.0.0';
     dependencies['@hookform/resolvers'] = 'latest';
@@ -43,10 +47,14 @@ export function buildPackageJson(config) {
     dependencies.clsx = 'latest';
     dependencies['tailwind-merge'] = 'latest';
   }
+  // sonner powers both shadcn's bundled Toaster and apiClient.ts's toasts -
+  // either one needs it, independent of the other.
+  if (shadcn || apiClient) {
+    dependencies.sonner = 'latest';
+  }
   if (shadcn) {
     dependencies['lucide-react'] = 'latest';
     dependencies['date-fns'] = 'latest';
-    dependencies.sonner = 'latest';
     dependencies['react-day-picker'] = 'latest';
     dependencies['class-variance-authority'] = 'latest';
     dependencies['@radix-ui/react-slot'] = 'latest';

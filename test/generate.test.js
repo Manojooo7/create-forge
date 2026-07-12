@@ -172,6 +172,85 @@ try {
     'form.tsx written when forms=true'
   );
 
+  // Zustand authStore + React Query client (Week 4) - both on in the base `config`.
+  console.assert(
+    await fs.pathExists(path.join(projectRoot, 'src/store/authStore.ts')),
+    'src/store/authStore.ts written when stateManagement=zustand'
+  );
+  console.assert(
+    await fs.pathExists(path.join(projectRoot, 'src/lib/queryClient.ts')),
+    'src/lib/queryClient.ts written when tanstackQuery=true'
+  );
+  const mainTsx = await fs.readFile(path.join(projectRoot, 'src/main.tsx'), 'utf-8');
+  console.assert(
+    /QueryClientProvider/.test(mainTsx),
+    'Vite src/main.tsx wraps App in QueryClientProvider when tanstackQuery=true'
+  );
+  const nextAppLayout = await fs.readFile(path.join(nextAppRoot, 'src/app/layout.tsx'), 'utf-8');
+  console.assert(
+    await fs.pathExists(path.join(nextAppRoot, 'src/app/providers.tsx')),
+    'src/app/providers.tsx written for Next App Router when tanstackQuery=true'
+  );
+  console.assert(/Providers/.test(nextAppLayout), 'Next App Router layout.tsx uses the Providers wrapper');
+  const nextPagesApp = await fs.readFile(path.join(nextPagesRoot, 'src/pages/_app.tsx'), 'utf-8');
+  console.assert(
+    /QueryClientProvider/.test(nextPagesApp),
+    'Next Pages Router _app.tsx wraps Component in QueryClientProvider when tanstackQuery=true'
+  );
+
+  // No React Query -> no queryClient/providers, and no stray provider wiring.
+  const noQueryConfig = { ...config, projectName: 'sample-no-query', tanstackQuery: false };
+  const noQueryRoot = await generateProject(noQueryConfig);
+  console.assert(
+    !(await fs.pathExists(path.join(noQueryRoot, 'src/lib/queryClient.ts'))),
+    'src/lib/queryClient.ts NOT written when tanstackQuery=false'
+  );
+
+  // No Zustand -> no authStore, and API client must be unreachable (enforced in prompt.js,
+  // but generate.js itself should never write it without config.apiClient set).
+  const noZustandConfig = { ...config, projectName: 'sample-no-zustand', stateManagement: 'none', apiClient: false };
+  const noZustandRoot = await generateProject(noZustandConfig);
+  console.assert(
+    !(await fs.pathExists(path.join(noZustandRoot, 'src/store/authStore.ts'))),
+    'src/store/authStore.ts NOT written when stateManagement!=zustand'
+  );
+
+  // API client addon (Week 4, §7c): axios.ts + apiClient.ts + case.ts, hard-requires zustand.
+  const apiClientConfig = { ...config, projectName: 'sample-api-client', apiClient: true, shadcn: false };
+  const apiClientRoot = await generateProject(apiClientConfig);
+  console.assert(
+    await fs.pathExists(path.join(apiClientRoot, 'src/lib/axios.ts')),
+    'src/lib/axios.ts written when apiClient=true'
+  );
+  console.assert(
+    await fs.pathExists(path.join(apiClientRoot, 'src/lib/apiClient.ts')),
+    'src/lib/apiClient.ts written when apiClient=true'
+  );
+  console.assert(
+    await fs.pathExists(path.join(apiClientRoot, 'src/lib/case.ts')),
+    'src/lib/case.ts written when apiClient=true'
+  );
+  const apiClientPkg = await fs.readJson(path.join(apiClientRoot, 'package.json'));
+  console.assert(apiClientPkg.dependencies.axios !== undefined, 'axios dependency present when apiClient=true');
+  console.assert(
+    apiClientPkg.dependencies.sonner !== undefined,
+    'sonner dependency present when apiClient=true even without shadcn'
+  );
+  const apiClientApp = await fs.readFile(path.join(apiClientRoot, 'src/App.tsx'), 'utf-8');
+  console.assert(
+    /from 'sonner'/.test(apiClientApp) && /<Toaster/.test(apiClientApp),
+    'App.tsx mounts a bare sonner Toaster when apiClient=true and shadcn=false'
+  );
+
+  // Atomic folder structure (Week 4): type-first grouping, ui-component stays under components/ui.
+  const atomicConfig = { ...config, projectName: 'sample-atomic', folderStructure: 'atomic' };
+  const atomicRoot = await generateProject(atomicConfig);
+  console.assert(await fs.pathExists(path.join(atomicRoot, 'src/lib/utils.ts')), 'atomic: lib/utils.ts unaffected');
+  console.assert(
+    await fs.pathExists(path.join(atomicRoot, 'src/store/authStore.ts')),
+    'atomic: authStore still fixed at store/authStore.ts'
+  );
+
   console.log('✓ generate tests passed');
 } finally {
   process.chdir(originalCwd);

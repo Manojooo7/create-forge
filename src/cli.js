@@ -16,11 +16,15 @@ export async function cli() {
         .version('0.1.0')
         .argument('[project-name]', 'Project directory name')
         .option('--bundler <bundler>', 'Bundler: vite or next')
+        .option('--recommended', 'Use the recommended addon bundle for the chosen bundler')
+        .option('--no-recommended', 'Use full custom step-by-step setup')
         .option('--router <router>', 'Router: app or pages (Next.js only)')
         .option('--pm <pm>', 'Package manager: npm, pnpm, or yarn')
         .option('--language <language>', 'Language: typescript or javascript')
         .option('--folder-structure <structure>', 'Folder structure: modular or atomic')
         .option('--state-management <state>', 'State: zustand or redux')
+        .option('--api-client', 'Include API client (axios + interceptors); requires zustand')
+        .option('--no-api-client', 'Exclude API client')
         .option('--tanstack-query', 'Include Tanstack Query')
         .option('--no-tanstack-query', 'Exclude Tanstack Query')
         .option('--forms', 'Include React Hook Form + Zod')
@@ -81,6 +85,7 @@ export async function cli() {
         console.log(chalk.blue.bold('\n📋 Project Configuration Summary:\n'));
         console.log(`  ${chalk.gray('Project Name')}     ${config.projectName}`);
         console.log(`  ${chalk.gray('Bundler')}          ${config.bundler}`);
+        console.log(`  ${chalk.gray('Setup Type')}       ${config.recommended ? 'Recommended' : 'Custom'}`);
         if (config.bundler === 'next') {
             console.log(`  ${chalk.gray('Router')}           ${config.router}`);
         }
@@ -88,6 +93,7 @@ export async function cli() {
         console.log(`  ${chalk.gray('Package Manager')}  ${config.pm}`);
         console.log(`  ${chalk.gray('Folder Structure')} ${config.folderStructure}`);
         console.log(`  ${chalk.gray('State Management')} ${config.stateManagement}`);
+        console.log(`  ${chalk.gray('API Client')}       ${config.apiClient ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('React Query')}      ${config.tanstackQuery ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('React Hook Form')}  ${config.forms ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('Tailwind CSS')}     ${config.tailwind ? '✓' : '✗'}`);

@@ -1,0 +1,15 @@
+import { z } from 'zod';
+
+/**
+ * Reusable zod primitives for the common form fields. Extend here rather
+ * than re-declaring these inline in every feature's own schema.
+ *
+ * Usage with react-hook-form:
+ *
+ *   import { zodResolver } from '@hookform/resolvers/zod';
+ *
+ *   const schema = z.object({ email: emailSchema, password: passwordSchema });
+ *   const form = useForm({ resolver: zodResolver(schema) });
+ */
+export const emailSchema = z.string().email();
+export const passwordSchema = z.string().min(8);
