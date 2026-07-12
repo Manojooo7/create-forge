@@ -10,7 +10,9 @@ function baseCompilerOptions(bundler) {
     lib: ['ES2022', 'DOM', 'DOM.Iterable'],
     module: 'ESNext',
     moduleResolution: 'Bundler',
-    jsx: 'react-jsx',
+    // Next.js does its own JSX transform and requires 'preserve' - it will
+    // silently rewrite this on first build otherwise.
+    jsx: bundler === 'next' ? 'preserve' : 'react-jsx',
     baseUrl: '.',
     paths: {
       '@/*': ['./src/*'],
@@ -42,7 +44,10 @@ export function buildTsConfig(config) {
 
   return {
     compilerOptions,
-    include: config.bundler === 'next' ? ['next-env.d.ts', '**/*.ts', '**/*.tsx'] : ['src'],
+    include:
+      config.bundler === 'next'
+        ? ['next-env.d.ts', '**/*.ts', '**/*.tsx', '.next/types/**/*.ts']
+        : ['src', 'vite.config.ts'],
     exclude: ['node_modules'],
   };
 }

@@ -14,7 +14,17 @@ npm install -g create-forge
 create-forge my-app
 ```
 
-Then follow the interactive prompts to configure:
+After picking a bundler, choose a setup type:
+- **Recommended** — applies a bundler-specific best-practice bundle
+  (Zustand, API client, React Query, React Hook Form + Zod, Tailwind CSS)
+  and only asks two more questions: folder structure and shadcn/ui.
+- **Custom** — the full question-by-question flow below.
+
+Skip the setup-type prompt with `--recommended` / `--no-recommended`; any
+other flag you pass explicitly (e.g. `--no-tailwind`) always overrides the
+recommended default for that field.
+
+The full interactive prompts configure:
 - **Bundler**: Vite or Next.js
 - **Router**: App Router or Pages Router (Next.js only)
 - **Language**: TypeScript or JavaScript
@@ -89,10 +99,6 @@ npm run test             # Run tests
 npm run lint             # Lint code
 npm run format           # Format with Prettier
 ```
-
-## Known Issues
-
-- `--react-query` flag lacks negation form (`--no-react-query`)
 
 ## License
 

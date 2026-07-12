@@ -1,0 +1,101 @@
+import { toast } from 'sonner';
+import type { AxiosRequestConfig } from 'axios';
+
+import { api, extractErrorMessage } from '<%- importPath("axios") %>';
+
+/**
+ * Toast-aware HTTP client built on top of the configured axios instance.
+ *
+ * Toasts are OPT-IN per request: a call is silent unless you ask for
+ * feedback. The one exception is errors, which always toast (set
+ * `silent: true` to mute).
+ *
+ * Usage:
+ *   apiClient.get('/templates')                              // silent
+ *   apiClient.post('/templates', body, {                      // full feedback
+ *     loading: 'Saving template…',
+ *     success: 'Template saved',
+ *   })
+ *
+ * Extend here for: response envelopes, pagination unwrapping, caching, etc.
+ */
+export interface ToastOptions<TData = unknown> {
+  /** Show a loading toast with this text while in flight. */
+  loading?: string;
+  /** Show a success toast on resolve. */
+  success?: string | ((data: TData) => string);
+  /** Override the auto error message. */
+  error?: string | ((err: unknown) => string);
+  /** Suppress the automatic error toast. */
+  silent?: boolean;
+  /** Resolve with the full axios response instead of `.data`. */
+  raw?: boolean;
+  /**
+   * Post-response hook that runs AFTER the HTTP request resolves but BEFORE
+   * the success toast. Throw to mark the whole flow as failed - the
+   * loading/success toast becomes an error toast and the returned promise
+   * rejects. Useful for business-level checks (role gates, license checks,
+   * 2FA verification) that should be treated as request failures.
+   */
+  validate?: (payload: TData) => void | Promise<void>;
+}
+
+/**
+ * Core request runner. Wires the axios promise to sonner toasts according to
+ * the supplied options, then resolves with the response data (or full
+ * response when `raw` is set).
+ */
+async function request<TData = unknown>(
+  config: AxiosRequestConfig,
+  options: ToastOptions<TData> = {}
+): Promise<TData> {
+  const { loading, success, error, silent = false, raw = false, validate } = options;
+
+  // Compose the full flow: HTTP request -> optional validate hook. A validate
+  // throw rejects the whole promise, so toast.promise routes to the error
+  // branch even though the underlying request succeeded.
+  const flow = (async () => {
+    const res = await api.request<TData>(config);
+    const payload = (raw ? res : res.data) as TData;
+    if (validate) await validate(payload);
+    return payload;
+  })();
+
+  if (loading) {
+    toast.promise(flow, {
+      loading,
+      success: (data: TData) => (typeof success === 'function' ? success(data) : (success ?? 'Done')),
+      error: (err: unknown) => (typeof error === 'function' ? error(err) : (error ?? extractErrorMessage(err))),
+    });
+    return flow;
+  }
+
+  try {
+    const data = await flow;
+    if (success) {
+      toast.success(typeof success === 'function' ? success(data) : success);
+    }
+    return data;
+  } catch (err) {
+    if (!silent) {
+      toast.error(typeof error === 'function' ? error(err) : (error ?? extractErrorMessage(err)));
+    }
+    throw err;
+  }
+}
+
+export const apiClient = {
+  request,
+  get: <TData = unknown>(url: string, options?: ToastOptions<TData>, config?: AxiosRequestConfig) =>
+    request<TData>({ ...config, method: 'get', url }, options),
+  delete: <TData = unknown>(url: string, options?: ToastOptions<TData>, config?: AxiosRequestConfig) =>
+    request<TData>({ ...config, method: 'delete', url }, options),
+  post: <TData = unknown>(url: string, data?: unknown, options?: ToastOptions<TData>, config?: AxiosRequestConfig) =>
+    request<TData>({ ...config, method: 'post', url, data }, options),
+  put: <TData = unknown>(url: string, data?: unknown, options?: ToastOptions<TData>, config?: AxiosRequestConfig) =>
+    request<TData>({ ...config, method: 'put', url, data }, options),
+  patch: <TData = unknown>(url: string, data?: unknown, options?: ToastOptions<TData>, config?: AxiosRequestConfig) =>
+    request<TData>({ ...config, method: 'patch', url, data }, options),
+};
+
+export default apiClient;

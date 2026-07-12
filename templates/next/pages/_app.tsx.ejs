@@ -1,0 +1,36 @@
+import type { AppProps } from 'next/app';
+<% if (tanstackQuery) { -%>
+import { QueryClientProvider } from '@tanstack/react-query';
+
+import { queryClient } from '<%- importPath("query-client") %>';
+<% } -%>
+<% if (shadcn) { -%>
+import { Toaster } from '<%- importPath("ui-component", { name: "sonner" }) %>';
+<% } else if (apiClient) { -%>
+import { Toaster } from 'sonner';
+<% } -%>
+<% if (tailwind) { -%>
+import '@/styles/globals.css';
+<% } -%>
+
+export default function App({ Component, pageProps }: AppProps) {
+<% if (tanstackQuery) { -%>
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Component {...pageProps} />
+<% if (shadcn || apiClient) { -%>
+      <Toaster />
+<% } -%>
+    </QueryClientProvider>
+  );
+<% } else if (shadcn || apiClient) { -%>
+  return (
+    <>
+      <Component {...pageProps} />
+      <Toaster />
+    </>
+  );
+<% } else { -%>
+  return <Component {...pageProps} />;
+<% } -%>
+}

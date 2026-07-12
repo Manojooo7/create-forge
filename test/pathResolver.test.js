@@ -8,7 +8,7 @@ console.assert(
 );
 console.assert(
   resolvePath({ structure: 'atomic', logicalType: 'lib-utils' }) === 'lib/utils',
-  'lib-utils should resolve to lib/utils (atomic) even though atomic mapping is empty'
+  'lib-utils should resolve to lib/utils (atomic too - fixed regardless of structure)'
 );
 
 // Modular mapping
@@ -75,16 +75,55 @@ try {
   console.assert(e instanceof Error, 'threw an Error for unknown logicalType');
 }
 
-try {
-  resolvePath({ structure: 'atomic', logicalType: 'component', feature: 'order', name: 'OrderForm' });
-  console.assert(false, 'atomic component should throw (not yet implemented)');
-} catch (e) {
-  console.assert(/not yet implemented/.test(e.message), 'atomic throws a clear "not yet implemented" message');
-}
+// Atomic mapping (Week 4): type-first grouping, opposite of Modular's feature-first.
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'component', feature: 'order', name: 'OrderForm' }) ===
+    'components/order/OrderForm',
+  'atomic component should resolve under components/<feature>'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'hook', feature: 'order', name: 'useOrders' }) ===
+    'hooks/order/useOrders',
+  'atomic hook should resolve under hooks/<feature>'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'service', feature: 'order' }) === 'services/order.service',
+  'atomic service should resolve to services/<feature>.service'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'store', feature: 'order' }) === 'store/orderStore',
+  'atomic store should resolve to store/<feature>Store (same as modular)'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'ui-component', name: 'button' }) === 'components/ui/button',
+  'atomic ui-component stays under components/ui (shadcn CLI convention, same as modular)'
+);
+
+// New FIXED_MAP entries (Week 4): root-level concerns, identical regardless of structure.
+console.assert(
+  resolvePath({ structure: 'modular', logicalType: 'auth-store' }) === 'store/authStore',
+  'auth-store is fixed regardless of structure'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'axios' }) === 'lib/axios',
+  'axios is fixed regardless of structure'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'api-client' }) === 'lib/apiClient',
+  'api-client is fixed regardless of structure'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'case' }) === 'lib/case',
+  'case is fixed regardless of structure'
+);
 
 console.assert(
   getSupportedLogicalTypes('modular').includes('component'),
   'getSupportedLogicalTypes(modular) includes component'
+);
+console.assert(
+  getSupportedLogicalTypes('atomic').includes('component'),
+  'getSupportedLogicalTypes(atomic) includes component'
 );
 
 console.log('✓ PathResolver tests passed');

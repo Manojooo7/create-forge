@@ -3,9 +3,10 @@ import { getConfig } from "./prompt.js";
 import chalk from "chalk";
 import { ExitPromptError } from "./lib/promptError.js";
 import { generateProject } from "./core/generate.js";
+import { installDependencies } from "./core/installer.js";
 import { getInstallCommand, getRunCommand } from "./core/pmadapter.js";
 
-export async function cli(params) {
+export async function cli() {
     
     const program = new Command();
     
@@ -15,11 +16,15 @@ export async function cli(params) {
         .version('0.1.0')
         .argument('[project-name]', 'Project directory name')
         .option('--bundler <bundler>', 'Bundler: vite or next')
+        .option('--recommended', 'Use the recommended addon bundle for the chosen bundler')
+        .option('--no-recommended', 'Use full custom step-by-step setup')
         .option('--router <router>', 'Router: app or pages (Next.js only)')
         .option('--pm <pm>', 'Package manager: npm, pnpm, or yarn')
         .option('--language <language>', 'Language: typescript or javascript')
         .option('--folder-structure <structure>', 'Folder structure: modular or atomic')
         .option('--state-management <state>', 'State: zustand or redux')
+        .option('--api-client', 'Include API client (axios + interceptors); requires zustand')
+        .option('--no-api-client', 'Exclude API client')
         .option('--tanstack-query', 'Include Tanstack Query')
         .option('--no-tanstack-query', 'Exclude Tanstack Query')
         .option('--forms', 'Include React Hook Form + Zod')
@@ -41,16 +46,27 @@ export async function cli(params) {
         // Print summary before scaffolding
         printConfigSummary(config)
 
-        // Scaffold project (core files only for now - bundler/UI/state
-        // templates land in Weeks 3-4)
-        await generateProject(config);
+        // Scaffold project
+        const projectRoot = await generateProject(config);
 
         console.log(chalk.green.bold('\n✓ Project scaffolding ready!'));
-        console.log(
-            chalk.gray(
-                `Next: cd ${config.projectName} && ${getInstallCommand(config.pm)} && ${getRunCommand(config.pm)} dev\n`
-            )
-        );
+
+        let installSucceeded = true;
+        try {
+            await installDependencies(projectRoot, config.pm);
+        } catch {
+            installSucceeded = false;
+        }
+
+        if (installSucceeded) {
+            console.log(chalk.gray(`\nNext: cd ${config.projectName} && ${getRunCommand(config.pm)} dev\n`));
+        } else {
+            console.log(
+                chalk.yellow(
+                    `\nYou can install manually: cd ${config.projectName} && ${getInstallCommand(config.pm)} && ${getRunCommand(config.pm)} dev\n`
+                )
+            );
+        }
 
     } catch (error) {
        
@@ -69,6 +85,7 @@ export async function cli(params) {
         console.log(chalk.blue.bold('\n📋 Project Configuration Summary:\n'));
         console.log(`  ${chalk.gray('Project Name')}     ${config.projectName}`);
         console.log(`  ${chalk.gray('Bundler')}          ${config.bundler}`);
+        console.log(`  ${chalk.gray('Setup Type')}       ${config.recommended ? 'Recommended' : 'Custom'}`);
         if (config.bundler === 'next') {
             console.log(`  ${chalk.gray('Router')}           ${config.router}`);
         }
@@ -76,6 +93,7 @@ export async function cli(params) {
         console.log(`  ${chalk.gray('Package Manager')}  ${config.pm}`);
         console.log(`  ${chalk.gray('Folder Structure')} ${config.folderStructure}`);
         console.log(`  ${chalk.gray('State Management')} ${config.stateManagement}`);
+        console.log(`  ${chalk.gray('API Client')}       ${config.apiClient ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('React Query')}      ${config.tanstackQuery ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('React Hook Form')}  ${config.forms ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('Tailwind CSS')}     ${config.tailwind ? '✓' : '✗'}`);
