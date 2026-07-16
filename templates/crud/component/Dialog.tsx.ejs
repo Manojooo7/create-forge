@@ -1,0 +1,58 @@
+'use client';
+
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '<%- importPath("ui-component", { name: "dialog" }) %>';
+import { Button } from '<%- importPath("ui-component", { name: "button" }) %>';
+import { <%= entity.pascalName %>Form } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "Form" }) %>';
+import {
+  useCreate<%= entity.pascalName %>,
+  useUpdate<%= entity.pascalName %>,
+} from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
+import type { <%= entity.pascalName %>, <%= entity.pascalName %>FormValues } from '<%- importPath("validation", { feature: entity.name }) %>';
+
+interface <%= entity.pascalName %>DialogProps {
+  mode: 'create' | 'edit';
+  entity?: <%= entity.pascalName %>;
+  trigger?: ReactNode;
+}
+
+export function <%= entity.pascalName %>Dialog({ mode, entity: initial, trigger }: <%= entity.pascalName %>DialogProps) {
+  const [open, setOpen] = useState(false);
+  const createMutation = useCreate<%= entity.pascalName %>();
+  const updateMutation = useUpdate<%= entity.pascalName %>();
+
+  const handleSubmit = (values: <%= entity.pascalName %>FormValues) => {
+    const pending =
+      mode === 'edit' && initial
+        ? updateMutation.mutateAsync({ id: initial.id, data: values })
+        : createMutation.mutateAsync(values);
+    pending.then(() => setOpen(false));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger ?? <Button>{mode === 'edit' ? 'Edit' : 'New <%= entity.label %>'}</Button>}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{mode === 'edit' ? 'Edit <%= entity.label %>' : 'New <%= entity.label %>'}</DialogTitle>
+        </DialogHeader>
+        <<%= entity.pascalName %>Form
+          mode={mode}
+          initialValues={initial}
+          onSubmit={handleSubmit}
+          submitting={createMutation.isPending || updateMutation.isPending}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}

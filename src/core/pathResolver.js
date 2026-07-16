@@ -25,6 +25,10 @@ const FIXED_MAP = {
   axios: () => 'lib/axios',
   'api-client': () => 'lib/apiClient',
   case: () => 'lib/case',
+  // CRUD generator (Phase 2, PLAN.md §7f): sorting/pagination wrapper over
+  // shadcn's table.tsx, written once per project regardless of how many
+  // CRUD entities use it - never per-entity like `columns`/`filters`.
+  'data-table': () => 'components/DataTable',
 };
 
 const MODULAR_MAP = {

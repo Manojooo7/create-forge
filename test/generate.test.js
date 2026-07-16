@@ -251,6 +251,93 @@ try {
     'atomic: authStore still fixed at store/authStore.ts'
   );
 
+  // CRUD generator (Phase 2, PLAN.md §7f) - engine proof against one hardcoded
+  // Product entity (offset pagination, table listView, Modular structure).
+  const productFixture = {
+    name: 'product',
+    plural: 'products',
+    pagination: 'offset',
+    listView: 'table',
+    fields: [
+      { name: 'name', type: 'string' },
+      { name: 'description', type: 'string' },
+      { name: 'price', type: 'number' },
+      { name: 'status', type: 'enum', values: ['draft', 'published'] },
+      { name: 'isActive', type: 'boolean' },
+      { name: 'createdAt', type: 'date' },
+    ],
+  };
+
+  const crudConfig = {
+    ...config,
+    projectName: 'sample-crud',
+    forms: true,
+    shadcn: true,
+    apiClient: true,
+    crudEntities: [productFixture],
+  };
+  const crudRoot = await generateProject(crudConfig);
+
+  const crudFiles = [
+    'src/features/product/validation.ts',
+    'src/features/product/types/product.types.ts',
+    'src/features/product/services/product.service.ts',
+    'src/features/product/hooks/useProduct.ts',
+    'src/features/product/columns.tsx',
+    'src/features/product/filters.tsx',
+    'src/features/product/components/ProductForm.tsx',
+    'src/features/product/components/ProductDialog.tsx',
+    'src/features/product/components/ProductListPage.tsx',
+    'src/store/productStore.ts',
+    'src/components/DataTable.tsx',
+  ];
+  for (const relPath of crudFiles) {
+    console.assert(await fs.pathExists(path.join(crudRoot, relPath)), `${relPath} written for CRUD entity`);
+  }
+
+  const crudPkg = await fs.readJson(path.join(crudRoot, 'package.json'));
+  console.assert(
+    crudPkg.dependencies['@tanstack/react-table'] !== undefined,
+    '@tanstack/react-table dependency present when a CRUD entity uses listView table/both'
+  );
+
+  const manifest = await fs.readJson(path.join(crudRoot, '.create-forge.json'));
+  console.assert(manifest.crudEntities.length === 1, '.create-forge.json records the crud entities');
+  console.assert(manifest.packageName === 'sample-crud', '.create-forge.json records the resolved packageName');
+  console.assert(manifest.bundler === 'vite', '.create-forge.json records bundler');
+
+  const formSource = await fs.readFile(
+    path.join(crudRoot, 'src/features/product/components/ProductForm.tsx'),
+    'utf-8'
+  );
+  console.assert(
+    /formState\.isDirty/.test(formSource),
+    'generated form checks formState.isDirty for the dirty-state guard'
+  );
+
+  console.assert(
+    !(await fs.pathExists(path.join(crudRoot, 'src/pages'))) &&
+      !(await fs.pathExists(path.join(crudRoot, 'src/app'))),
+    'Vite has no router - no CRUD route page written'
+  );
+
+  const crudNextConfig = { ...crudConfig, projectName: 'sample-crud-next', bundler: 'next', router: 'app' };
+  const crudNextRoot = await generateProject(crudNextConfig);
+  console.assert(
+    await fs.pathExists(path.join(crudNextRoot, 'src/app/products/page.tsx')),
+    'CRUD route page written via RouterResolver for Next App Router'
+  );
+
+  // Missing-addon guard: CRUD entities require tanstackQuery/apiClient/forms/shadcn.
+  let crudGuardThrew = false;
+  try {
+    await generateProject({ ...config, projectName: 'sample-crud-missing-addons', crudEntities: [productFixture] });
+  } catch (e) {
+    crudGuardThrew = true;
+    console.assert(/require the following addon/.test(e.message), 'clear error when required addons are missing');
+  }
+  console.assert(crudGuardThrew, 'generateProject throws when CRUD entities are configured without required addons');
+
   console.log('✓ generate tests passed');
 } finally {
   process.chdir(originalCwd);

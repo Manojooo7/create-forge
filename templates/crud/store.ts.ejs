@@ -1,0 +1,22 @@
+import { create } from 'zustand';
+
+/**
+ * Per-feature list-page UI state (row selection). Deliberately NOT server
+ * data - the entity records themselves stay in react-query (PLAN.md §7f).
+ */
+interface <%= entity.pascalName %>UiState {
+  selectedIds: string[];
+  toggleSelected: (id: string) => void;
+  clearSelected: () => void;
+}
+
+export const use<%= entity.pascalName %>UiStore = create<<%= entity.pascalName %>UiState>((set) => ({
+  selectedIds: [],
+  toggleSelected: (id) =>
+    set((state) => ({
+      selectedIds: state.selectedIds.includes(id)
+        ? state.selectedIds.filter((existing) => existing !== id)
+        : [...state.selectedIds, id],
+    })),
+  clearSelected: () => set({ selectedIds: [] }),
+}));

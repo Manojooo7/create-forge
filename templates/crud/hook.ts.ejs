@@ -1,0 +1,67 @@
+import { useMutation, useQuery, <% if (entity.pagination === 'cursor') { -%>useInfiniteQuery, <% } -%>useQueryClient } from '@tanstack/react-query';
+
+import { <%= entity.camelName %>Service } from '<%- importPath("service", { feature: entity.name }) %>';
+import type { <%= entity.pascalName %>FormValues } from '<%- importPath("validation", { feature: entity.name }) %>';
+import type { <%= entity.pascalName %>ListParams } from '<%- importPath("types", { feature: entity.name }) %>';
+
+export const <%= entity.camelName %>Keys = {
+  all: ['<%= entity.plural %>'] as const,
+  lists: () => [...<%= entity.camelName %>Keys.all, 'list'] as const,
+  list: (params?: <%= entity.pascalName %>ListParams) => [...<%= entity.camelName %>Keys.lists(), params] as const,
+  details: () => [...<%= entity.camelName %>Keys.all, 'detail'] as const,
+  detail: (id: string) => [...<%= entity.camelName %>Keys.details(), id] as const,
+};
+
+<% if (entity.pagination === 'cursor') { -%>
+export function use<%= entity.pascalName %>InfiniteList(params?: Omit<<%= entity.pascalName %>ListParams, 'cursor'>) {
+  return useInfiniteQuery({
+    queryKey: <%= entity.camelName %>Keys.list(params),
+    queryFn: ({ pageParam }) => <%= entity.camelName %>Service.list({ ...params, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? (lastPage.meta.nextCursor ?? undefined) : undefined),
+  });
+}
+<% } else { -%>
+export function use<%= entity.pascalName %>List(params?: <%= entity.pascalName %>ListParams) {
+  return useQuery({
+    queryKey: <%= entity.camelName %>Keys.list(params),
+    queryFn: () => <%= entity.camelName %>Service.list(params),
+  });
+}
+<% } -%>
+
+export function use<%= entity.pascalName %>(id: string) {
+  return useQuery({
+    queryKey: <%= entity.camelName %>Keys.detail(id),
+    queryFn: () => <%= entity.camelName %>Service.get(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreate<%= entity.pascalName %>() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: <%= entity.pascalName %>FormValues) => <%= entity.camelName %>Service.create(data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: <%= entity.camelName %>Keys.lists() }),
+  });
+}
+
+export function useUpdate<%= entity.pascalName %>() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<<%= entity.pascalName %>FormValues> }) =>
+      <%= entity.camelName %>Service.update(id, data),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: <%= entity.camelName %>Keys.lists() });
+      queryClient.invalidateQueries({ queryKey: <%= entity.camelName %>Keys.detail(variables.id) });
+    },
+  });
+}
+
+export function useRemove<%= entity.pascalName %>() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => <%= entity.camelName %>Service.remove(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: <%= entity.camelName %>Keys.lists() }),
+  });
+}

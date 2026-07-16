@@ -1,0 +1,35 @@
+import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+
+<% if (entity.pagination === 'cursor') { -%>
+export interface <%= entity.pascalName %>ListMeta {
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+<% } else { -%>
+export interface <%= entity.pascalName %>ListMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+<% } -%>
+
+export interface <%= entity.pascalName %>ListResponse {
+  data: <%= entity.pascalName %>[];
+  meta: <%= entity.pascalName %>ListMeta;
+}
+
+export interface <%= entity.pascalName %>ListParams {
+<% if (entity.pagination === 'cursor') { -%>
+  cursor?: string;
+<% } else { -%>
+  page?: number;
+  pageSize?: number;
+<% } -%>
+<% if (entity.searchableFields.length) { -%>
+  search?: string;
+<% } -%>
+<% entity.filterableFields.forEach((field) => { -%>
+  <%= field.name %>?: string;
+<% }) -%>
+}

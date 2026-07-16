@@ -1,0 +1,94 @@
+'use client';
+
+import { useState } from 'react';
+
+import { DataTable } from '<%- importPath("data-table") %>';
+import { <%= entity.camelName %>Columns } from '<%- importPath("columns", { feature: entity.name }) %>';
+<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+import { <%= entity.pascalName %>Filters, type <%= entity.pascalName %>FiltersValue } from '<%- importPath("filters", { feature: entity.name }) %>';
+<% } -%>
+import { <%= entity.pascalName %>Dialog } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "Dialog" }) %>';
+<% if (entity.pagination === 'cursor') { -%>
+import { use<%= entity.pascalName %>InfiniteList } from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
+<% } else { -%>
+import { use<%= entity.pascalName %>List } from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
+<% } -%>
+
+export function <%= entity.pascalName %>ListPage() {
+<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+  const [filters, setFilters] = useState<<%= entity.pascalName %>FiltersValue>({
+<% if (entity.searchableFields.length) { -%>
+    search: '',
+<% } -%>
+<% entity.filterableFields.forEach((field) => { -%>
+    <%= field.name %>: 'all',
+<% }) -%>
+  });
+<% } -%>
+<% if (entity.pagination === 'cursor') { -%>
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = use<%= entity.pascalName %>InfiniteList({
+<% if (entity.searchableFields.length) { -%>
+    search: filters.search || undefined,
+<% } -%>
+<% entity.filterableFields.forEach((field) => { -%>
+    <%= field.name %>: filters.<%= field.name %> !== 'all' ? filters.<%= field.name %> : undefined,
+<% }) -%>
+  });
+  const rows = data?.pages.flatMap((page) => page.data) ?? [];
+<% } else { -%>
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = use<%= entity.pascalName %>List({
+    page,
+    pageSize: 20,
+<% if (entity.searchableFields.length) { -%>
+    search: filters.search || undefined,
+<% } -%>
+<% entity.filterableFields.forEach((field) => { -%>
+    <%= field.name %>: filters.<%= field.name %> !== 'all' ? filters.<%= field.name %> : undefined,
+<% }) -%>
+  });
+  const rows = data?.data ?? [];
+<% } -%>
+
+  return (
+    <div className="flex flex-col gap-4 p-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold"><%= entity.pluralLabel %></h1>
+        <<%= entity.pascalName %>Dialog mode="create" />
+      </div>
+<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+      <<%= entity.pascalName %>Filters value={filters} onChange={setFilters} />
+<% } -%>
+      <DataTable columns={<%= entity.camelName %>Columns} data={rows} loading={isLoading} />
+<% if (entity.pagination === 'cursor') { -%>
+      <div className="flex items-center justify-center">
+        <button
+          className="text-sm text-muted-foreground disabled:opacity-50"
+          disabled={!hasNextPage || isFetchingNextPage}
+          onClick={() => fetchNextPage()}
+        >
+          {isFetchingNextPage ? 'Loading...' : hasNextPage ? 'Load more' : 'No more results'}
+        </button>
+      </div>
+<% } else { -%>
+      <div className="flex items-center justify-end gap-2">
+        <button
+          className="text-sm text-muted-foreground disabled:opacity-50"
+          disabled={page <= 1}
+          onClick={() => setPage((p) => p - 1)}
+        >
+          Previous
+        </button>
+        <span className="text-sm">Page {page}</span>
+        <button
+          className="text-sm text-muted-foreground disabled:opacity-50"
+          disabled={data ? page >= data.meta.totalPages : true}
+          onClick={() => setPage((p) => p + 1)}
+        >
+          Next
+        </button>
+      </div>
+<% } -%>
+    </div>
+  );
+}

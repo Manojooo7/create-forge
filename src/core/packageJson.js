@@ -8,8 +8,18 @@ import path from 'node:path';
 import { getInstallCommand } from './pmadapter.js';
 
 export function buildPackageJson(config) {
-  const { projectName, bundler, language, stateManagement, tanstackQuery, forms, tailwind, shadcn, apiClient } =
-    config;
+  const {
+    projectName,
+    bundler,
+    language,
+    stateManagement,
+    tanstackQuery,
+    forms,
+    tailwind,
+    shadcn,
+    apiClient,
+    crudEntities = [],
+  } = config;
   const packageName = path.basename(projectName);
   const isTypeScript = language === 'typescript';
 
@@ -37,6 +47,11 @@ export function buildPackageJson(config) {
   }
   if (apiClient) {
     dependencies.axios = 'latest';
+  }
+  // New dependency (PLAN.md §7f), gated the same way as axios/apiClient:
+  // only added when a CRUD entity actually renders a table.
+  if (crudEntities.some((entity) => (entity.listView ?? 'table') !== 'card')) {
+    dependencies['@tanstack/react-table'] = '^8.0.0';
   }
   if (forms) {
     dependencies['react-hook-form'] = '^7.0.0';

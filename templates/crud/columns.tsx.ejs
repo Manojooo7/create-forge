@@ -1,0 +1,20 @@
+import type { ColumnDef } from '@tanstack/react-table';
+
+import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+
+export const <%= entity.camelName %>Columns: ColumnDef<<%= entity.pascalName %>, unknown>[] = [
+<% entity.tableFields.forEach((field) => { -%>
+  {
+    accessorKey: '<%= field.name %>',
+    header: '<%= field.label %>',
+<% if (field.sortable) { -%>
+    enableSorting: true,
+<% } -%>
+<% if (field.rendering === 'checkbox') { -%>
+    cell: ({ row }) => (row.getValue('<%= field.name %>') ? 'Yes' : 'No'),
+<% } else if (field.rendering === 'date') { -%>
+    cell: ({ row }) => new Date(row.getValue('<%= field.name %>') as string).toLocaleDateString(),
+<% } -%>
+  },
+<% }) -%>
+];

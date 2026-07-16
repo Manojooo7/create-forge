@@ -1,0 +1,20 @@
+import { apiClient } from '<%- importPath("api-client") %>';
+import type { <%= entity.pascalName %>, <%= entity.pascalName %>FormValues } from '<%- importPath("validation", { feature: entity.name }) %>';
+import type { <%= entity.pascalName %>ListParams, <%= entity.pascalName %>ListResponse } from '<%- importPath("types", { feature: entity.name }) %>';
+
+const BASE_URL = '<%- entity.endpoints.list %>';
+
+export const <%= entity.camelName %>Service = {
+  list: (params?: <%= entity.pascalName %>ListParams) =>
+    apiClient.get<<%= entity.pascalName %>ListResponse>(BASE_URL, undefined, { params }),
+
+  get: (id: string) => apiClient.get<<%= entity.pascalName %>>(`${BASE_URL}/${id}`),
+
+  create: (data: <%= entity.pascalName %>FormValues) =>
+    apiClient.post<<%= entity.pascalName %>>(BASE_URL, data, { success: 'Created' }),
+
+  update: (id: string, data: Partial<<%= entity.pascalName %>FormValues>) =>
+    apiClient.patch<<%= entity.pascalName %>>(`${BASE_URL}/${id}`, data, { success: 'Updated' }),
+
+  remove: (id: string) => apiClient.delete<void>(`${BASE_URL}/${id}`, { success: 'Deleted' }),
+};

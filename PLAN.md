@@ -5,7 +5,7 @@
 **Developer:** Manoj (sole developer — planning, architecture, implementation)
 **Predecessor:** Prototyped earlier as `create-stackit`; superseded by the more structured `create-forge` architecture.
 **Timeline:** 14 weeks, 4 phases.
-**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. Next up: Phase 2 (Weeks 5-8) implementation - CRUD generator.
+**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. CRUD generator Phase 2 Pass 1 (field-inference engine + Product proof entity, real Vite/Next builds verified) complete 2026-07-15 - see §7h. Next up: Phase 2 Pass 2 - interactive entity/field prompts, then `add:crud`.
 
 ---
 
@@ -477,6 +477,40 @@ The doc opens with a note that these are sensible opinionated defaults, fully ed
 
 ---
 
+## 7h. CRUD Generator — Phase 2, Pass 1 (Engine + Product proof entity) — Completed & Verified ✅ (2026-07-15)
+
+First implementation pass on the CRUD generator locked in §7f: the generation **engine** (field inference → resolved entity → rendered files), proven end-to-end against one hardcoded entity (`product`: offset pagination, `listView: 'table'`, Modular structure, TypeScript). Interactive prompts, `add:crud`, Atomic/cursor/relation exercise, and the other 4 test modules are explicitly deferred to later passes (see "Known gaps" below).
+
+### Implemented files
+- **`src/core/fieldRules.js`** — `inferField()`/`resolveFields()`/`resolveDisplayField()`/`toLabel()`: the 7 field-inference rules from §5.4 as pure, independently-testable functions. Each field gets `zodExpr` and `defaultValueExpr` computed here (single source, not re-derived inside EJS templates).
+- **`src/core/entityResolver.js`** — `resolveEntity()`: combines field inference with endpoint resolution (`plural` + `basePath` override, §7f), naming (`pascalName`/`camelName`), and derived field buckets (`formFields`/`tableFields`/`cardFields`/`searchableFields`/`filterableFields`).
+- **`src/core/crudFiles.js`** — `writeCrudEntities()`/`writeCrudEntity()`: writes all 8 logical-type outputs per entity through the **existing** PathResolver logical types (no new placement logic), plus the fixed-location `DataTable` (written once regardless of entity count) and the route page (Next only, via RouterResolver). Throws a clear error if a CRUD entity is configured without `tanstackQuery`/`apiClient`/`forms`/`shadcn` all enabled - generated modules import from all four directly.
+- **`templates/crud/*.ejs`** — `validation`, `types`, `service`, `hook` (offset branch exercised; cursor branch written per the locked §7f shapes but unexercised until a cursor test entity lands), `columns`, `filters`, `component/{Form,Dialog,ListPage}`, `store`, `route/page`.
+- **`templates/core/components/DataTable.tsx.ejs`** — fixed-location `@tanstack/react-table` wrapper over the bundled shadcn `table.tsx`.
+- **`src/core/pathResolver.js`** — new `FIXED_MAP` entry `'data-table'` → `components/DataTable`.
+- **`src/core/packageJson.js`** — `@tanstack/react-table` added as a dependency, gated on any CRUD entity using `listView: 'table' | 'both'` (same conditional pattern as `axios`).
+- **`src/core/generate.js`** — wires `writeCrudEntities()` in; writes the `.create-forge.json` manifest (§7f) at the end of every scaffold, independent of whether CRUD entities are present.
+
+### Bugs caught by the real build (not by unit tests or `tsc` in isolation)
+- `z.boolean().default(false)` makes Zod's input and output types diverge, which broke `zodResolver`'s generic inference inside `useForm<T>` across every `FormField`. Fixed by dropping `.default()` from the schema and seeding the default in the generated form's `defaultValues` instead.
+- An explicit `useForm<ProductFormValues>()` generic alongside `zodResolver(schema)` caused a `TFieldValues` mismatch on every `FormField`'s `control` prop. Fixed by letting `useForm` infer fully from the resolver (no explicit generic) - the standard pattern for RHF + zod.
+- Enum fields defaulted to `''` in `defaultValues`, not assignable to the strict `"draft" | "published"` union. Fixed to default to the first declared enum value.
+
+### Verified
+- `npm test` - all 9 files pass (3 new: `fieldRules.test.js`, `entityResolver.test.js`, extended `generate.test.js` covering file placement, the addon guard, the manifest, and the dependency gate).
+- `npm run lint` clean.
+- Real scaffold + `npm install` + `tsc --noEmit` + `vite build` clean (Vite + TS + Modular + full addon stack).
+- Real scaffold + `npm install` + `next build` clean (Next App Router + TS + Modular + full addon stack), `/products` statically generated.
+- Dirty-state guard confirmed present in the rendered `ProductForm.tsx` (`formState.isDirty` gates the edit-mode submit button, per §7f).
+
+### Known gaps / carried forward (explicitly out of scope this pass, by design)
+- No interactive entity/field prompts yet - `crudEntities` is only reachable via direct config (test fixtures / programmatic `generateProject()` calls), not a live CLI flow.
+- `add:crud` post-scaffold command not built; the manifest it will consume is written, but unread.
+- Atomic structure, cursor pagination, relation/email fields, and the other 4 test modules (Order/Customer/BlogPost/Task) are implemented in the engine (same code path, same PathResolver dispatch) but not yet individually exercised end-to-end.
+- Field-definition sourcing (§7f) and the `CONTRIBUTING.md` doc (§7g) remain unbuilt design-only items.
+
+---
+
 ## 8. The 12 Structural Combinations
 
 Validation target for Phase 1. Six Modular TS combos hand-tested (Week 2-3); JS spot-checked. Atomic's PathResolver mapping landed in Week 4 (§7d) and one Atomic combo (Vite + TS) was hand-tested end-to-end as part of that work - the remaining five Atomic combos are implemented (same code path, same PathResolver dispatch) but not yet individually hand-run.
@@ -512,11 +546,13 @@ Phase 1 (W1–4)  Core scaffolding engine
 
 Phase 2 (W5–8)  CRUD generator
       ✅ Design locked 2026-07-12 - see §7f
-      → Manifest file (.create-forge.json) + add:crud post-scaffold command
-      → Minimal+inferred schema; 7 smart-default rules (finalized, §5.4)
-      → validation/types/service/hook/columns/filters/component/store templates, via existing PathResolver
-      → @tanstack/react-table added as new gated dependency
-      → Test modules: Order, Product, Customer, BlogPost, Task (both structures)
+      ✅ Pass 1: field-inference engine + entityResolver + crudFiles writer, Product proof entity - 2026-07-15, see §7h
+      ✅ validation/types/service/hook/columns/filters/component/store templates, via existing PathResolver - see §7h
+      ✅ @tanstack/react-table added as new gated dependency - see §7h
+      ✅ .create-forge.json manifest written every scaffold - see §7h
+      → add:crud post-scaffold command (reads the manifest, not yet built)
+      → Interactive entity/field prompts (crudEntities only reachable via direct config so far)
+      → Remaining test modules: Order, Customer, BlogPost, Task (+ Atomic/cursor/relation exercise)
       ✅ CONTRIBUTING.md engineering-conventions doc — design locked 2026-07-14, see §7g
 
 Phase 3 (W9–11) Code quality
@@ -549,4 +585,4 @@ Phase 4 (W12–14) Testing, docs, publish
 
 ---
 
-*Last updated: Field-definition sourcing, endpoint resolution, and the edit-form dirty-state guard added to the CRUD design (2026-07-14) - see §7f. `CONTRIBUTING.md` engineering-conventions doc design locked (2026-07-14) - see §7g. Entering Phase 2 implementation (Weeks 5-8, CRUD generator).*
+*Last updated: CRUD generator Phase 2 Pass 1 complete (2026-07-15) - field-inference engine, entityResolver, crudFiles writer, and all 8 per-entity templates built and verified against a real Vite build and a real Next App Router build (see §7h). Next: Phase 2 Pass 2 - interactive entity/field prompts, then `add:crud`.*

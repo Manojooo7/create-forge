@@ -1,0 +1,106 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+
+import { Button } from '<%- importPath("ui-component", { name: "button" }) %>';
+import { Input } from '<%- importPath("ui-component", { name: "input" }) %>';
+<% if (entity.formFields.some((f) => f.rendering === 'textarea')) { -%>
+import { Textarea } from '<%- importPath("ui-component", { name: "textarea" }) %>';
+<% } -%>
+<% if (entity.formFields.some((f) => f.rendering === 'checkbox')) { -%>
+import { Checkbox } from '<%- importPath("ui-component", { name: "checkbox" }) %>';
+<% } -%>
+<% if (entity.formFields.some((f) => f.rendering === 'select')) { -%>
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '<%- importPath("ui-component", { name: "select" }) %>';
+<% } -%>
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '<%- importPath("ui-component", { name: "form" }) %>';
+
+import {
+  <%= entity.camelName %>Schema,
+  type <%= entity.pascalName %>FormValues,
+  type <%= entity.pascalName %>,
+} from '<%- importPath("validation", { feature: entity.name }) %>';
+
+interface <%= entity.pascalName %>FormProps {
+  mode: 'create' | 'edit';
+  initialValues?: <%= entity.pascalName %>;
+  onSubmit: (values: <%= entity.pascalName %>FormValues) => void;
+  submitting?: boolean;
+}
+
+export function <%= entity.pascalName %>Form({ mode, initialValues, onSubmit, submitting }: <%= entity.pascalName %>FormProps) {
+  // No explicit useForm<T> generic: letting it infer from zodResolver keeps
+  // the resolver's Control/handleSubmit types consistent across every
+  // FormField below (an explicit generic here is a known source of
+  // TFieldValues mismatches against @hookform/resolvers' zodResolver).
+  const form = useForm({
+    resolver: zodResolver(<%= entity.camelName %>Schema),
+    // Seed every field so RHF is controlled from first render in both create
+    // (no initialValues) and edit (spread on top) mode.
+    defaultValues: {
+<% entity.formFields.forEach((field) => { -%>
+      <%= field.name %>: <%- field.defaultValueExpr %>,
+<% }) -%>
+      ...initialValues,
+    },
+  });
+
+  const { formState } = form;
+  // Edit mode: no-op saves shouldn't reach the backend - the submit button
+  // stays disabled until the form is actually dirty. Create mode has no
+  // "original" values to diff against, so it's never gated this way
+  // (PLAN.md §7f dirty-state guard).
+  const isSaveDisabled = mode === 'edit' ? !formState.isDirty || Boolean(submitting) : Boolean(submitting);
+
+  const handleSubmit = form.handleSubmit((values) => {
+    if (mode === 'edit' && !formState.isDirty) return;
+    onSubmit(values);
+  });
+
+  return (
+    <Form {...form}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+<% entity.formFields.forEach((field) => { -%>
+        <FormField
+          control={form.control}
+          name="<%= field.name %>"
+          render={({ field: rhfField }) => (
+            <FormItem>
+              <FormLabel><%= field.label %></FormLabel>
+              <FormControl>
+<% if (field.rendering === 'textarea') { -%>
+                <Textarea {...rhfField} />
+<% } else if (field.rendering === 'checkbox') { -%>
+                <Checkbox checked={rhfField.value} onCheckedChange={rhfField.onChange} />
+<% } else if (field.rendering === 'select') { -%>
+                <Select value={rhfField.value} onValueChange={rhfField.onChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="<%= field.label %>" />
+                  </SelectTrigger>
+                  <SelectContent>
+<% (field.values || []).forEach((option) => { -%>
+                    <SelectItem value="<%= option %>"><%= option %></SelectItem>
+<% }) -%>
+                  </SelectContent>
+                </Select>
+<% } else if (field.rendering === 'number') { -%>
+                <Input type="number" {...rhfField} />
+<% } else if (field.rendering === 'date') { -%>
+                <Input type="date" {...rhfField} />
+<% } else { -%>
+                <Input {...rhfField} />
+<% } -%>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+<% }) -%>
+        <Button type="submit" disabled={isSaveDisabled}>
+          {mode === 'edit' ? 'Save changes' : 'Create <%= entity.label %>'}
+        </Button>
+      </form>
+    </Form>
+  );
+}

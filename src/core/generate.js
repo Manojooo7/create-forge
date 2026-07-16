@@ -21,6 +21,7 @@ import { writeNextFiles } from './nextFiles.js';
 import { writeShadcnFiles } from './shadcnFiles.js';
 import { writeZustandFiles } from './zustandFiles.js';
 import { writeApiClientFiles } from './apiClientFiles.js';
+import { writeCrudEntities } from './crudFiles.js';
 
 const TEMPLATES_DIR = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../templates');
 const CORE_TEMPLATES_DIR = path.join(TEMPLATES_DIR, 'core');
@@ -148,6 +149,34 @@ export async function generateProject(config) {
     );
     await writeShadcnFiles(projectRoot, context);
   }
+
+  // CRUD entities (Phase 2, PLAN.md §7f) - each entity generates its own
+  // module through the existing PathResolver logical types; DataTable is
+  // written once per project regardless of entity count.
+  if (config.crudEntities?.length) {
+    await writeCrudEntities(projectRoot, context, config.crudEntities);
+  }
+
+  // .create-forge.json manifest (PLAN.md §7f) - resolved config bookkeeping
+  // so a future `add:crud` command can rebuild the render context without
+  // re-asking every scaffold-time question. Has zero effect on the
+  // generated app itself.
+  const manifest = {
+    bundler: config.bundler,
+    router: config.router,
+    language: config.language,
+    folderStructure: config.folderStructure,
+    stateManagement: config.stateManagement,
+    tanstackQuery: Boolean(config.tanstackQuery),
+    forms: Boolean(config.forms),
+    tailwind: Boolean(config.tailwind),
+    shadcn: Boolean(config.shadcn),
+    apiClient: Boolean(config.apiClient),
+    packageManager: config.pm,
+    packageName: context.packageName,
+    crudEntities: config.crudEntities ?? [],
+  };
+  await writeProjectFile(projectRoot, '.create-forge.json', `${JSON.stringify(manifest, null, 2)}\n`);
 
   return projectRoot;
 }

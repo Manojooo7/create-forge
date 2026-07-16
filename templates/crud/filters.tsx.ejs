@@ -1,0 +1,53 @@
+'use client';
+
+import { Input } from '<%- importPath("ui-component", { name: "input" }) %>';
+<% if (entity.filterableFields.length) { -%>
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '<%- importPath("ui-component", { name: "select" }) %>';
+<% } -%>
+
+export interface <%= entity.pascalName %>FiltersValue {
+<% if (entity.searchableFields.length) { -%>
+  search: string;
+<% } -%>
+<% entity.filterableFields.forEach((field) => { -%>
+  <%= field.name %>: string;
+<% }) -%>
+}
+
+interface <%= entity.pascalName %>FiltersProps {
+  value: <%= entity.pascalName %>FiltersValue;
+  onChange: (value: <%= entity.pascalName %>FiltersValue) => void;
+}
+
+export function <%= entity.pascalName %>Filters({ value, onChange }: <%= entity.pascalName %>FiltersProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+<% if (entity.searchableFields.length) { -%>
+      <Input
+        placeholder="Search <%= entity.pluralLabel %>..."
+        value={value.search}
+        onChange={(e) => onChange({ ...value, search: e.target.value })}
+        className="max-w-xs"
+      />
+<% } -%>
+<% entity.filterableFields.forEach((field) => { -%>
+      <Select value={value.<%= field.name %>} onValueChange={(v) => onChange({ ...value, <%= field.name %>: v })}>
+        <SelectTrigger className="w-[160px]">
+          <SelectValue placeholder="<%= field.label %>" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All</SelectItem>
+<% if (field.rendering === 'checkbox') { -%>
+          <SelectItem value="true">Yes</SelectItem>
+          <SelectItem value="false">No</SelectItem>
+<% } else { -%>
+<% (field.values || []).forEach((option) => { -%>
+          <SelectItem value="<%= option %>"><%= option %></SelectItem>
+<% }) -%>
+<% } -%>
+        </SelectContent>
+      </Select>
+<% }) -%>
+    </div>
+  );
+}
