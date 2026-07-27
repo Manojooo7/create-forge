@@ -22,6 +22,7 @@ import { writeShadcnFiles } from './shadcnFiles.js';
 import { writeZustandFiles } from './zustandFiles.js';
 import { writeApiClientFiles } from './apiClientFiles.js';
 import { writeCrudEntities } from './crudFiles.js';
+import { buildManifest, writeManifest } from './manifest.js';
 
 const TEMPLATES_DIR = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../templates');
 const CORE_TEMPLATES_DIR = path.join(TEMPLATES_DIR, 'core');
@@ -158,25 +159,10 @@ export async function generateProject(config) {
   }
 
   // .create-forge.json manifest (PLAN.md §7f) - resolved config bookkeeping
-  // so a future `add:crud` command can rebuild the render context without
+  // so the `add:crud` command (§7j) can rebuild the render context without
   // re-asking every scaffold-time question. Has zero effect on the
   // generated app itself.
-  const manifest = {
-    bundler: config.bundler,
-    router: config.router,
-    language: config.language,
-    folderStructure: config.folderStructure,
-    stateManagement: config.stateManagement,
-    tanstackQuery: Boolean(config.tanstackQuery),
-    forms: Boolean(config.forms),
-    tailwind: Boolean(config.tailwind),
-    shadcn: Boolean(config.shadcn),
-    apiClient: Boolean(config.apiClient),
-    packageManager: config.pm,
-    packageName: context.packageName,
-    crudEntities: config.crudEntities ?? [],
-  };
-  await writeProjectFile(projectRoot, '.create-forge.json', `${JSON.stringify(manifest, null, 2)}\n`);
+  await writeManifest(projectRoot, buildManifest(config, context));
 
   return projectRoot;
 }

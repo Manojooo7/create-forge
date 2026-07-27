@@ -5,7 +5,7 @@
 **Developer:** Manoj (sole developer — planning, architecture, implementation)
 **Predecessor:** Prototyped earlier as `create-stackit`; superseded by the more structured `create-forge` architecture.
 **Timeline:** 14 weeks, 4 phases.
-**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. CRUD generator Phase 2 Pass 1 (field-inference engine + Product proof entity, real Vite/Next builds verified) complete 2026-07-15 - see §7h. Phase 2 Pass 2 (interactive entity/field prompts, gated on the 4 required addons, verified via a real scripted interactive run) complete 2026-07-27 - see §7i. Next up: Phase 2 Pass 3 - `add:crud` post-scaffold command.
+**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. CRUD generator Phase 2 Pass 1 (field-inference engine + Product proof entity, real Vite/Next builds verified) complete 2026-07-15 - see §7h. Phase 2 Pass 2 (interactive entity/field prompts, gated on the 4 required addons, verified via a real scripted interactive run) complete 2026-07-27 - see §7i. Phase 2 Pass 3 (`add:crud <entity>` post-scaffold command, reusing `writeCrudEntity()` via a shared `.create-forge.json` manifest read) complete 2026-07-27 - see §7j. Next up: remaining CRUD test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, and cursor pagination.
 
 ---
 
@@ -539,6 +539,35 @@ Resolves the open UX question from §7f ("one-at-a-time loop vs a single structu
 
 ---
 
+## 7j. CRUD Generator — Phase 2, Pass 3 (`add:crud` post-scaffold command) — Completed & Verified ✅ (2026-07-27)
+
+Implements the post-scaffold entry point locked in §7f: `create-forge add:crud <entity>`, run from inside an already-scaffolded project, reading `.create-forge.json` to rebuild the render context and calling the same `writeCrudEntity()` the scaffold-time batch writer uses. Locks two items §7f left open: **manifest-missing handling** is refuse-with-clear-error (not best-effort directory heuristics), and the **prompt UX** reuses §7i's one-at-a-time field loop verbatim, entered with the entity name pre-filled from the CLI argument instead of asked live.
+
+### Implemented files
+- **`src/core/manifest.js`** (new) — `buildManifest(config, context)`/`writeManifest(projectRoot, manifest)`/`readManifest(projectRoot)`, extracted from the inline block `generate.js` used to build/write `.create-forge.json`. `readManifest()` throws a clear error when the file is absent rather than guessing at project config from directory contents.
+- **`src/core/crudPrompts.js`** (new) — `promptCrudEntities`/`promptCrudEntity`/`promptCrudFields`/`promptCrudField`/`validateIdentifier`/`NAME_PATTERN`, moved out of `src/prompt.js` verbatim so both entry points import the same functions ("one core implementation, two entry points" now applies to the prompt side too, matching the existing write-side reuse of `writeCrudEntity`). `promptCrudEntity()` gained a second, optional `{ presetName }` arg: when given, it's validated through the same `validateIdentifier` check the live prompt's `validate` uses and thrown as an `Error` immediately if invalid (bad format, or already present in the manifest) — no wasted round-trip through the whole field loop for a name that was never going to work.
+- **`src/core/addCrud.js`** (new) — `addCrudEntity(projectRoot, entityName)`: reads the manifest, checks `crudFiles.js`'s `REQUIRED_ADDONS` against the manifest's booleans (throws before any prompt if any are missing — can't be fixed retroactively by `add:crud` in this pass, only by re-scaffolding), refuses if `entityName` already exists in `manifest.crudEntities` (via `promptCrudEntity`'s own duplicate check), prompts the single entity's fields, writes it through the unchanged `writeCrudEntity()`, writes `DataTable.tsx` (via the new `writeDataTable()` export, idempotent/pure-of-context so re-writing it later is harmless) when the entity needs a table, patches `package.json` to add `@tanstack/react-table` if the project never had a table-view CRUD entity before, and appends the entity to the manifest before persisting it.
+- **`src/core/crudFiles.js`** — `REQUIRED_ADDONS` and a new `writeDataTable(projectRoot, context)` are now exported (the latter extracted out of `writeCrudEntities()`'s inline block, called from both the batch writer and `add:crud`).
+- **`src/core/generate.js`** — manifest block replaced with `buildManifest`/`writeManifest` calls; output is byte-identical to before.
+- **`src/prompt.js`** — drops the local CRUD-prompt helpers, imports `promptCrudEntities` from `crudPrompts.js` instead. The gating logic added in §7i is unchanged.
+- **`src/cli.js`** — refactored from "parse, then run the scaffold body unconditionally" to Commander's idiomatic default-command shape: the root command gets its own `.action(async (projectName, options) => {...})` wrapping the unchanged scaffold body, `add:crud <entity>` is a sibling `.command()` with its own `.action()`, dispatched by Commander when the first positional argument matches the subcommand name; `program.parseAsync()` replaces `.parse()`. A shared `reportFatalError()` closure replaces the duplicated `ExitPromptError`/`process.exit` handling in both action callbacks. `add:crud`'s action prints a success line and, when `@tanstack/react-table` was newly added, an install-command hint (via `getInstallCommand()` off the manifest's `packageManager`).
+
+### Verified
+- `npm test` — all 11 files pass (2 new: `manifest.test.js`, `addCrud.test.js`, covering the non-interactive guard branches: missing manifest, missing required addon, duplicate entity name — none of which reach a live prompt).
+- `npm run lint` clean.
+- **Real interactive run**: scaffolded a Vite+TS project with all 4 required addons and zero CRUD entities, then drove `create-forge add:crud order` end-to-end via a scripted stdin driver (name pre-filled from the CLI arg, no live name prompt) — confirmed `src/features/order/{validation.ts,types/order.types.ts,services/order.service.ts,hooks/useOrder.ts,columns.tsx,filters.tsx,components/{Form,Dialog,ListPage}.tsx}` were written, `.create-forge.json` gained the entity, `src/components/DataTable.tsx` was written (project had none before), and `package.json` gained `@tanstack/react-table: ^8.0.0` with the install-hint printed.
+- **Duplicate-entity guard**: re-running `add:crud order` in the same project failed immediately with the "already used" error, before any prompt, and touched no files.
+- **Missing-manifest guard**: running `add:crud order` in a directory with no `.create-forge.json` failed immediately with the clear refuse-to-guess error.
+- **Command-wiring regression check**: the default scaffold flow (`create-forge <name> --bundler ... --no-crud`) still works unchanged after the `cli.js` `.action()`-based refactor — printed the same config summary, scaffolded correctly, ran the PM install step.
+
+### Known gaps / carried forward
+- Field-definition sourcing (shared field-block reuse, Zod-schema-first `schemaSource: 'external'`) — §7f locked `'external'` as **`add:crud`-only**, and `add:crud` now exists, but this pass didn't implement schema introspection; still unbuilt.
+- No way to retroactively enable a missing required addon via `add:crud` — a project scaffolded without e.g. shadcn must be re-scaffolded to become CRUD-eligible.
+- The other 4 test modules (Order was exercised above; Customer/BlogPost/Task) still haven't been run through `add:crud` specifically, nor has the cursor-pagination branch or Atomic structure.
+- `overrides`/`basePath`/explicit `displayField` remain programmatic-config-only (unchanged from §7i) — no interactive path in either entry point yet.
+
+---
+
 ## 8. The 12 Structural Combinations
 
 Validation target for Phase 1. Six Modular TS combos hand-tested (Week 2-3); JS spot-checked. Atomic's PathResolver mapping landed in Week 4 (§7d) and one Atomic combo (Vite + TS) was hand-tested end-to-end as part of that work - the remaining five Atomic combos are implemented (same code path, same PathResolver dispatch) but not yet individually hand-run.
@@ -579,8 +608,8 @@ Phase 2 (W5–8)  CRUD generator
       ✅ @tanstack/react-table added as new gated dependency - see §7h
       ✅ .create-forge.json manifest written every scaffold - see §7h
       ✅ Interactive entity/field prompts - one-at-a-time loop, gated on 4 required addons - 2026-07-27, see §7i
-      → add:crud post-scaffold command (reads the manifest, not yet built)
-      → Remaining test modules through the interactive flow: Order, Customer, BlogPost, Task (+ Atomic/cursor/relation exercise)
+      ✅ add:crud post-scaffold command - reads the manifest, reuses writeCrudEntity() - 2026-07-27, see §7j
+      → Remaining test modules through the interactive flow: Customer, BlogPost, Task (+ Atomic/cursor/relation exercise)
       ✅ CONTRIBUTING.md engineering-conventions doc — design locked 2026-07-14, see §7g
 
 Phase 3 (W9–11) Code quality
@@ -605,7 +634,7 @@ Phase 4 (W12–14) Testing, docs, publish
 - [ ] CRUD generator produces working modules for all 5 test entities across both folder structures.
 - [ ] Field-definition sourcing: shared field-block reuse + Zod-schema-first mode (`schemaSource: 'external'`, `add:crud`-only) implemented per §7f.
 - [ ] `CONTRIBUTING.md` engineering-conventions doc generated per §7g (commands, data flow, git workflow, config-gated caching strategy, naming, code splitting).
-- [ ] `add:crud` post-scaffold command works against an existing scaffolded project via the `.create-forge.json` manifest.
+- [x] `add:crud` post-scaffold command works against an existing scaffolded project via the `.create-forge.json` manifest - see §7j.
 - [ ] ESLint + Prettier + Husky + CI/CD + VS Code settings included in output.
 - [ ] Full matrix (12 combos × 3 PMs) passes.
 - [x] Addon flag negation issue resolved (`--no-tanstack-query`/`--no-forms`/`--no-tailwind`/`--no-shadcn`).
@@ -614,4 +643,4 @@ Phase 4 (W12–14) Testing, docs, publish
 
 ---
 
-*Last updated: CRUD generator Phase 2 Pass 2 complete (2026-07-27) - interactive entity/field prompts wired into `getConfig()`, gated on the 4 required addons, verified against a real scripted interactive run (see §7i). Next: Phase 2 Pass 3 - `add:crud` post-scaffold command, then the remaining test modules (Order/Customer/BlogPost/Task) through both the interactive flow and Atomic structure.*
+*Last updated: CRUD generator Phase 2 Pass 3 complete (2026-07-27) - `add:crud <entity>` post-scaffold command reads `.create-forge.json` and reuses the same `writeCrudEntity()` the scaffold-time path uses, verified against a real scripted interactive run plus the duplicate-entity and missing-manifest guards (see §7j). Next: the remaining test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, and cursor pagination.*

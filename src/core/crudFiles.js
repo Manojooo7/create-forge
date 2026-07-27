@@ -17,8 +17,10 @@ const CORE_TEMPLATES_DIR = path.resolve(fileURLToPath(new URL('.', import.meta.u
 
 // Generated CRUD modules import react-query hooks, the apiClient/axios
 // layer, react-hook-form+zod, and shadcn components directly - these addons
-// aren't optional once any CRUD entity is configured.
-const REQUIRED_ADDONS = ['tanstackQuery', 'apiClient', 'forms', 'shadcn'];
+// aren't optional once any CRUD entity is configured. Exported so `add:crud`
+// (src/core/addCrud.js, §7j) can check the same requirement against a
+// project's manifest before prompting, instead of duplicating the list.
+export const REQUIRED_ADDONS = ['tanstackQuery', 'apiClient', 'forms', 'shadcn'];
 
 /**
  * @param {string} projectRoot - absolute path
@@ -41,17 +43,30 @@ export async function writeCrudEntities(projectRoot, context, entities = []) {
 
   const needsDataTable = entities.some((entityConfig) => (entityConfig.listView ?? 'table') !== 'card');
   if (needsDataTable) {
-    await writeRenderedFile(
-      projectRoot,
-      path.join(CORE_TEMPLATES_DIR, 'components/DataTable.tsx.ejs'),
-      `src/${context.path('data-table')}.tsx`,
-      context
-    );
+    await writeDataTable(projectRoot, context);
   }
 
   for (const entityConfig of entities) {
     await writeCrudEntity(projectRoot, context, entityConfig);
   }
+}
+
+/**
+ * Fixed-location `@tanstack/react-table` wrapper (PLAN.md §7f), written once
+ * per project regardless of how many CRUD entities use it. Pure function of
+ * `context` (only reads `importPath`), so re-writing it later - e.g. when
+ * `add:crud` (§7j) adds the first table-view entity to a project scaffolded
+ * with none - is harmless and idempotent; no existence check needed.
+ * @param {string} projectRoot - absolute path
+ * @param {object} context - EJS render context
+ */
+export async function writeDataTable(projectRoot, context) {
+  await writeRenderedFile(
+    projectRoot,
+    path.join(CORE_TEMPLATES_DIR, 'components/DataTable.tsx.ejs'),
+    `src/${context.path('data-table')}.tsx`,
+    context
+  );
 }
 
 /**
