@@ -5,7 +5,7 @@
 **Developer:** Manoj (sole developer — planning, architecture, implementation)
 **Predecessor:** Prototyped earlier as `create-stackit`; superseded by the more structured `create-forge` architecture.
 **Timeline:** 14 weeks, 4 phases.
-**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. CRUD generator Phase 2 Pass 1 (field-inference engine + Product proof entity, real Vite/Next builds verified) complete 2026-07-15 - see §7h. Next up: Phase 2 Pass 2 - interactive entity/field prompts, then `add:crud`.
+**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. CRUD generator Phase 2 Pass 1 (field-inference engine + Product proof entity, real Vite/Next builds verified) complete 2026-07-15 - see §7h. Phase 2 Pass 2 (interactive entity/field prompts, gated on the 4 required addons, verified via a real scripted interactive run) complete 2026-07-27 - see §7i. Next up: Phase 2 Pass 3 - `add:crud` post-scaffold command.
 
 ---
 
@@ -511,6 +511,34 @@ First implementation pass on the CRUD generator locked in §7f: the generation *
 
 ---
 
+## 7i. CRUD Generator — Phase 2, Pass 2 (Interactive entity/field prompts) — Completed & Verified ✅ (2026-07-27)
+
+Resolves the open UX question from §7f ("one-at-a-time loop vs a single structured input - not yet decided"): went with a **one-at-a-time loop**, matching `src/prompt.js`'s existing `select`/`confirm`/`input` style - `@inquirer/prompts` has no reasonable structured-blob widget for nested entity/field data, and a raw JSON `input()` would be error-prone and inconsistent with every other question in the file. Only the minimal+inferred fields are asked (entity `name`/`plural`/`pagination`/`listView`, field `name`/`type`/`values`/`relatedEntity`) - `overrides`/`basePath`/`displayField` stay inference-driven and programmatic-only, per §5.4.
+
+### Implemented files
+- **`src/prompt.js`** - new CRUD block inserted right before `return config`, after the shadcn→tailwind cascade, so it sees the fully-resolved `tanstackQuery`/`apiClient`/`forms`/`shadcn` (the four addons `crudFiles.js`'s `REQUIRED_ADDONS` guard hard-requires). Local (non-exported) helpers added in the same file: `promptCrudEntities()` (outer add-another loop, entity-name dedup), `promptCrudEntity()` (name/plural/pagination/listView, then fields), `promptCrudFields()` (do-while loop guaranteeing ≥1 field, field-name dedup), `promptCrudField()` (name/type, plus a conditional follow-up for `enum` values or a `relation`'s `relatedEntity`). Field/entity names validated against `^[a-z][a-zA-Z0-9]*$`.
+- **Gating** - the CRUD question is asked last, using the same `undefined`-means-"ask live" convention as every other addon flag:
+  - `flags.crud === false` → skip entirely, `config.crudEntities = []`, no prompt.
+  - `flags.crud === true` and the 4 required addons aren't all enabled → throws immediately (`"--crud requires Tanstack Query, API client, React Hook Form, and shadcn/ui to all be enabled..."`), before any project directory is created - fails faster/clearer than letting `crudFiles.js`'s own guard catch it mid-generation.
+  - `flags.crud === undefined` and not all 4 addons enabled → silently skipped (the user never asked for CRUD, so this isn't an error).
+  - Otherwise → live `confirm('Add CRUD entities now?', default: false)`.
+- **`src/cli.js`** - paired `--crud`/`--no-crud` flags; `printConfigSummary()` prints a `CRUD Entities` line (names + count) only when at least one entity was configured.
+- **`test/prompt.test.js`** - 3 new flag-driven cases covering the branches that don't reach a live prompt: `--no-crud` skip, silent skip when ineligible, and the `--crud`-with-missing-addons fail-fast error. The interactive authoring loop itself isn't unit-tested under this file's existing flag-only convention (same limitation already documented at its header for the other addons) - verified manually instead (below).
+
+### Verified
+- `npm test` - all 9 files pass (3 new CRUD cases in `prompt.test.js`).
+- `npm run lint` clean.
+- **Real interactive run** (`node bin/index.js crud-demo --bundler vite --recommended`, shadcn accepted live): drove the full entity-authoring loop for a `product` entity with 2 fields end-to-end via a scripted stdin driver. Confirmed the config summary printed `CRUD Entities     product (1)`, scaffolding completed, `src/features/product/{validation.ts,types/product.types.ts,services/product.service.ts,hooks/useProduct.ts,columns.tsx,filters.tsx,components/{Form,Dialog,ListPage}.tsx}` were all written, and `.create-forge.json` recorded the entity exactly as typed.
+- **Fail-fast gating**: `node bin/index.js crud-fail --no-recommended ... --no-api-client --no-tanstack-query --no-forms --no-tailwind --no-shadcn --crud` exits 1 with the addon-requirement error and creates no project directory at all.
+
+### Known gaps / carried forward
+- `add:crud` post-scaffold command still not built (unchanged from §7h) - the interactive flow above only runs at scaffold time; reading `.create-forge.json` to add entities to an already-scaffolded project is still open.
+- Field-definition sourcing (shared field-block reuse, Zod-schema-first `schemaSource: 'external'`) remains unbuilt - still programmatic/`add:crud`-only per §7f, and `add:crud` doesn't exist yet.
+- `overrides`, `basePath`, and explicit `displayField` remain programmatic-config-only - no interactive path to set them (deliberate, keeps the prompt surface small; can be added later without changing the engine).
+- The other 4 test modules (Order/Customer/BlogPost/Task) still haven't been exercised through the interactive flow specifically (Product was, per "Verified" above) - only through direct config, per §7h.
+
+---
+
 ## 8. The 12 Structural Combinations
 
 Validation target for Phase 1. Six Modular TS combos hand-tested (Week 2-3); JS spot-checked. Atomic's PathResolver mapping landed in Week 4 (§7d) and one Atomic combo (Vite + TS) was hand-tested end-to-end as part of that work - the remaining five Atomic combos are implemented (same code path, same PathResolver dispatch) but not yet individually hand-run.
@@ -550,9 +578,9 @@ Phase 2 (W5–8)  CRUD generator
       ✅ validation/types/service/hook/columns/filters/component/store templates, via existing PathResolver - see §7h
       ✅ @tanstack/react-table added as new gated dependency - see §7h
       ✅ .create-forge.json manifest written every scaffold - see §7h
+      ✅ Interactive entity/field prompts - one-at-a-time loop, gated on 4 required addons - 2026-07-27, see §7i
       → add:crud post-scaffold command (reads the manifest, not yet built)
-      → Interactive entity/field prompts (crudEntities only reachable via direct config so far)
-      → Remaining test modules: Order, Customer, BlogPost, Task (+ Atomic/cursor/relation exercise)
+      → Remaining test modules through the interactive flow: Order, Customer, BlogPost, Task (+ Atomic/cursor/relation exercise)
       ✅ CONTRIBUTING.md engineering-conventions doc — design locked 2026-07-14, see §7g
 
 Phase 3 (W9–11) Code quality
@@ -573,6 +601,7 @@ Phase 4 (W12–14) Testing, docs, publish
 - [x] Zustand (authStore) + React Query (queryClient + provider wiring) generated and verified (§7d). React Hook Form/Zod still only wired as far as Week 3's shadcn `form.tsx` - a real form usage example is Phase 2 CRUD scope.
 - [x] API client addon (axios interceptor + toast-aware apiClient + case-conversion utils) implemented per §7c/§7d, gated behind `--api-client` and `stateManagement === 'zustand'`.
 - [x] CRUD generator design locked (schema format, field-inference rules, invocation, dependencies) - see §7f.
+- [x] Interactive entity/field prompts for scaffold-time CRUD authoring - see §7i.
 - [ ] CRUD generator produces working modules for all 5 test entities across both folder structures.
 - [ ] Field-definition sourcing: shared field-block reuse + Zod-schema-first mode (`schemaSource: 'external'`, `add:crud`-only) implemented per §7f.
 - [ ] `CONTRIBUTING.md` engineering-conventions doc generated per §7g (commands, data flow, git workflow, config-gated caching strategy, naming, code splitting).
@@ -585,4 +614,4 @@ Phase 4 (W12–14) Testing, docs, publish
 
 ---
 
-*Last updated: CRUD generator Phase 2 Pass 1 complete (2026-07-15) - field-inference engine, entityResolver, crudFiles writer, and all 8 per-entity templates built and verified against a real Vite build and a real Next App Router build (see §7h). Next: Phase 2 Pass 2 - interactive entity/field prompts, then `add:crud`.*
+*Last updated: CRUD generator Phase 2 Pass 2 complete (2026-07-27) - interactive entity/field prompts wired into `getConfig()`, gated on the 4 required addons, verified against a real scripted interactive run (see §7i). Next: Phase 2 Pass 3 - `add:crud` post-scaffold command, then the remaining test modules (Order/Customer/BlogPost/Task) through both the interactive flow and Atomic structure.*

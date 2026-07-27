@@ -33,6 +33,8 @@ export async function cli() {
         .option('--no-tailwind', 'Exclude Tailwind CSS')
         .option('--shadcn', 'Include shadcn/ui components')
         .option('--no-shadcn', 'Exclude shadcn/ui components')
+        .option('--crud', 'Add CRUD entities (interactive prompts); requires tanstack-query, api-client, forms, and shadcn')
+        .option('--no-crud', 'Skip CRUD entity setup')
         .parse(process.argv);
 
     const projectName = program.args[0];
@@ -98,6 +100,11 @@ export async function cli() {
         console.log(`  ${chalk.gray('React Hook Form')}  ${config.forms ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('Tailwind CSS')}     ${config.tailwind ? '✓' : '✗'}`);
         console.log(`  ${chalk.gray('shadcn/ui')}        ${config.shadcn ? '✓' : '✗'}`);
+        if (config.crudEntities?.length) {
+            console.log(
+                `  ${chalk.gray('CRUD Entities')}     ${config.crudEntities.map((e) => e.name).join(', ')} (${config.crudEntities.length})`
+            );
+        }
         console.log();
     }
     

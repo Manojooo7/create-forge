@@ -245,10 +245,180 @@ export async function getConfig(projectName, flags) {
             config.tailwind = true;
         }
 
+        // CRUD entities (PLAN.md §7f/§7i) - asked last, once tanstackQuery/
+        // apiClient/forms/shadcn are all finally resolved (including their
+        // cascades above), since generated CRUD modules import all four
+        // directly (crudFiles.js's REQUIRED_ADDONS guard).
+        config.crudEntities = [];
+        const crudEligible = Boolean(
+            config.tanstackQuery && config.apiClient && config.forms && config.shadcn
+        );
+
+        let wantsCrud;
+        if (flags.crud !== undefined) {
+            wantsCrud = flags.crud;
+        } else if (!crudEligible) {
+            // Never asked for CRUD and isn't eligible - skip silently rather
+            // than surfacing an addon-requirement error for a feature the
+            // user hasn't opted into.
+            wantsCrud = false;
+        } else {
+            wantsCrud = await confirm({
+                message: 'Add CRUD entities now?',
+                default: false,
+            });
+        }
+
+        if (wantsCrud) {
+            if (!crudEligible) {
+                throw new Error(
+                    '--crud requires Tanstack Query, API client, React Hook Form, and shadcn/ui to all be enabled ' +
+                        '(generated CRUD modules import all four directly).'
+                );
+            }
+            config.crudEntities = await promptCrudEntities();
+        }
+
         return config;
 
     } catch (error) {
         if (error instanceof ExitPromptError) throw error;
         throw error;
     }
+}
+
+// --- CRUD entity/field authoring (PLAN.md §7f/§7i) ---
+//
+// One-at-a-time loop, not a single structured input: @inquirer/prompts has
+// no reasonable "structured blob" widget for nested entity/field data, and a
+// raw JSON input() would be error-prone and out of step with every other
+// prompt in this file. Only the minimal+inferred fields are asked (entity
+// name/plural/pagination/listView, field name/type/values/relatedEntity) -
+// everything else (overrides, basePath, displayField) stays inference-driven
+// and programmatic-only for now, per "smart defaults over configuration
+// explosion" (PLAN.md §5.4).
+
+const NAME_PATTERN = /^[a-z][a-zA-Z0-9]*$/;
+
+function validateIdentifier(label, value, usedNames) {
+    const trimmed = value.trim();
+    if (!trimmed) return `${label} is required`;
+    if (!NAME_PATTERN.test(trimmed)) return `${label} must be camelCase, starting with a lowercase letter`;
+    if (usedNames?.has(trimmed)) return `"${trimmed}" is already used`;
+    return true;
+}
+
+async function promptCrudEntities() {
+    const entities = [];
+    const usedNames = new Set();
+
+    let addAnother = true;
+    while (addAnother) {
+        const entity = await promptCrudEntity(usedNames);
+        entities.push(entity);
+        usedNames.add(entity.name);
+
+        addAnother = await confirm({
+            message: 'Add another CRUD entity?',
+            default: false,
+        });
+    }
+
+    return entities;
+}
+
+async function promptCrudEntity(usedNames) {
+    const name = await input({
+        message: 'Entity name (singular, camelCase, e.g. "product"):',
+        validate: (value) => validateIdentifier('Entity name', value, usedNames),
+    });
+
+    const plural = await input({
+        message: 'Plural form (used in URLs/labels):',
+        default: `${name}s`,
+    });
+
+    const pagination = await select({
+        message: 'Pagination:',
+        choices: [
+            { name: 'Offset (page/pageSize)', value: 'offset' },
+            { name: 'Cursor (infinite scroll)', value: 'cursor' },
+        ],
+        default: 'offset',
+    });
+
+    const listView = await select({
+        message: 'List view:',
+        choices: [
+            { name: 'Table', value: 'table' },
+            { name: 'Card grid', value: 'card' },
+            { name: 'Both (toggleable)', value: 'both' },
+        ],
+        default: 'table',
+    });
+
+    console.log(`  Now define fields for "${name}" (at least one required).`);
+    const fields = await promptCrudFields();
+
+    return { name, plural, pagination, listView, fields };
+}
+
+async function promptCrudFields() {
+    const fields = [];
+    const usedNames = new Set();
+
+    let addAnother = true;
+    while (addAnother) {
+        const field = await promptCrudField(usedNames);
+        fields.push(field);
+        usedNames.add(field.name);
+
+        addAnother = await confirm({
+            message: 'Add another field?',
+            default: false,
+        });
+    }
+
+    return fields;
+}
+
+async function promptCrudField(usedNames) {
+    const name = await input({
+        message: 'Field name (camelCase):',
+        validate: (value) => validateIdentifier('Field name', value, usedNames),
+    });
+
+    const type = await select({
+        message: `Type for "${name}":`,
+        choices: [
+            { name: 'string', value: 'string' },
+            { name: 'number', value: 'number' },
+            { name: 'boolean', value: 'boolean' },
+            { name: 'date', value: 'date' },
+            { name: 'enum', value: 'enum' },
+            { name: 'relation', value: 'relation' },
+        ],
+    });
+
+    const field = { name, type };
+
+    if (type === 'enum') {
+        const raw = await input({
+            message: 'Enum values (comma-separated):',
+            validate: (value) => {
+                const values = value.split(',').map((v) => v.trim()).filter(Boolean);
+                return values.length > 0 || 'Provide at least one value';
+            },
+        });
+        field.values = raw.split(',').map((v) => v.trim()).filter(Boolean);
+    }
+
+    if (type === 'relation') {
+        field.relatedEntity = await input({
+            message: 'Related entity name (singular, e.g. "supplier"):',
+            validate: (value) => (value.trim() ? true : 'Related entity name is required'),
+        });
+    }
+
+    return field;
 }

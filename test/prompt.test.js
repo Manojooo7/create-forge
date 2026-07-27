@@ -146,4 +146,43 @@ function baseFlags(overrides = {}) {
   console.assert(config.shadcn === false, 'shadcn respected');
 }
 
+// CRUD entities (PLAN.md §7i): flag-driven branches only - the actual
+// entity/field authoring loop hits live prompts and isn't covered here (same
+// limitation already documented at the top of this file for other addons).
+
+// --no-crud skips entirely, even when all 4 required addons are enabled.
+{
+  const config = await getConfig(
+    'test-app',
+    baseFlags({ apiClient: true, tanstackQuery: true, forms: true, shadcn: true, crud: false })
+  );
+  console.assert(Array.isArray(config.crudEntities) && config.crudEntities.length === 0, '--no-crud yields an empty crudEntities array');
+}
+
+// Neither --crud nor --no-crud, and not all 4 required addons enabled ->
+// silently skipped, no error, no prompt reached.
+{
+  const config = await getConfig(
+    'test-app',
+    baseFlags({ apiClient: false, tanstackQuery: true, forms: true, shadcn: true, crud: undefined })
+  );
+  console.assert(
+    Array.isArray(config.crudEntities) && config.crudEntities.length === 0,
+    'CRUD setup silently skipped when ineligible and flags.crud is undefined'
+  );
+}
+
+// --crud with missing required addons throws immediately (fail fast, before
+// any prompt or project generation).
+{
+  let threw = false;
+  try {
+    await getConfig('test-app', baseFlags({ apiClient: false, tanstackQuery: true, forms: true, shadcn: true, crud: true }));
+  } catch (e) {
+    threw = true;
+    console.assert(/requires Tanstack Query, API client, React Hook Form, and shadcn/.test(e.message), 'clear error naming the missing requirement');
+  }
+  console.assert(threw, '--crud throws when required addons are not all enabled');
+}
+
 console.log('✓ prompt.js (getConfig) tests passed');
