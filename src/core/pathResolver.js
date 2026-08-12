@@ -29,6 +29,12 @@ const FIXED_MAP = {
   // shadcn's table.tsx, written once per project regardless of how many
   // CRUD entities use it - never per-entity like `columns`/`filters`.
   'data-table': () => 'components/DataTable',
+  // Shared shadcn "Data Table" reusable pieces (sortable/hideable column
+  // header, pagination bar, column-visibility toggle) - written alongside
+  // `data-table`, once per project, same reasoning.
+  'data-table-column-header': () => 'components/data-table-column-header',
+  'data-table-pagination': () => 'components/data-table-pagination',
+  'data-table-view-options': () => 'components/data-table-view-options',
 };
 
 const MODULAR_MAP = {
@@ -39,6 +45,7 @@ const MODULAR_MAP = {
   validation: ({ feature }) => `features/${feature}/validation`,
   columns: ({ feature }) => `features/${feature}/columns`,
   filters: ({ feature }) => `features/${feature}/filters`,
+  mock: ({ feature }) => `features/${feature}/mock`,
   store: ({ feature }) => `store/${feature}Store`,
   'ui-component': ({ name }) => `components/ui/${name}`,
 };
@@ -58,6 +65,7 @@ const ATOMIC_MAP = {
   validation: ({ feature }) => `validation/${feature}`,
   columns: ({ feature }) => `columns/${feature}`,
   filters: ({ feature }) => `filters/${feature}`,
+  mock: ({ feature }) => `mock/${feature}`,
   store: ({ feature }) => `store/${feature}Store`,
   'ui-component': ({ name }) => `components/ui/${name}`,
 };

@@ -19,8 +19,12 @@ export function resolveRoutePath({ bundler, router, route = '' }) {
   }
 
   if (bundler === 'vite') {
-    // Vite has no file-system router in this project's stack.
-    return null;
+    // Vite has no file-system router, but CRUD entities still need a
+    // physical location for their route component - react-router-dom wires
+    // these up explicitly in App.tsx (see writeCrudEntities/App.tsx.ejs)
+    // rather than picking them up by convention like Next's routers do.
+    const cleanRoute = route.replace(/^\/+|\/+$/g, '');
+    return cleanRoute ? `routes/${cleanRoute}` : null;
   }
 
   if (bundler !== 'next') {
@@ -68,10 +72,16 @@ export function resolveShellPath({ bundler, router }) {
 }
 
 /**
- * Whether a bundler has file-system routing at all.
+ * Whether a bundler has a router wired up at all. Next always does
+ * (file-system routing, App or Pages). Vite doesn't ship one by default -
+ * react-router-dom is only added when there's actually something to route
+ * to, so a plain Vite scaffold with no CRUD entities stays dependency-free.
  * @param {'vite'|'next'} bundler
+ * @param {boolean} [hasCrudEntities]
  * @returns {boolean}
  */
-export function hasRouter(bundler) {
-  return bundler === 'next';
+export function hasRouter(bundler, hasCrudEntities = false) {
+  if (bundler === 'next') return true;
+  if (bundler === 'vite') return hasCrudEntities;
+  return false;
 }

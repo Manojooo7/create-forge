@@ -8,13 +8,15 @@ import path from 'node:path';
 
 import { resolvePath, resolveImport, getBaseAlias } from './pathResolver.js';
 import { resolveRoutePath, resolveShellPath, hasRouter } from './routerResolver.js';
+import { toPascalCase } from './entityResolver.js';
+import { toLabel } from './fieldRules.js';
 
 /**
  * @param {object} config - result of getConfig() from prompt.js
  * @returns {object} context to pass into renderTemplate/renderTemplateFile
  */
 export function buildContext(config) {
-  const { bundler, router, folderStructure, language, projectName } = config;
+  const { bundler, router, folderStructure, language, projectName, crudEntities = [] } = config;
 
   return {
     ...config,
@@ -32,7 +34,17 @@ export function buildContext(config) {
     // this is the sanitized basename for package.json `name`, <title>, etc.
     packageName: path.basename(projectName),
     baseAlias: getBaseAlias(),
-    hasRouter: hasRouter(bundler),
+    hasRouter: hasRouter(bundler, crudEntities.length > 0),
+    // Lightweight per-entity nav data (name/plural/pascalName/label) for
+    // App.tsx's router nav (Vite) and the Next home page's nav links -
+    // deliberately not full field-resolved entities (that's writeCrudEntity's
+    // job); this only needs naming, not field inference.
+    crudNavEntities: crudEntities.map((entity) => ({
+      name: entity.name,
+      plural: entity.plural,
+      pascalName: toPascalCase(entity.name),
+      label: toLabel(entity.plural),
+    })),
 
     // Bound helpers - templates call these instead of hardcoding paths.
     path: (logicalType, opts = {}) =>

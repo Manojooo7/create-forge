@@ -1,6 +1,8 @@
 'use client';
 
+<% if (entity.searchableFields.length) { -%>
 import { Input } from '<%- importPath("ui-component", { name: "input" }) %>';
+<% } -%>
 <% if (entity.filterableFields.length) { -%>
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '<%- importPath("ui-component", { name: "select" }) %>';
 <% } -%>

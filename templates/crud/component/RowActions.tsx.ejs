@@ -1,0 +1,84 @@
+'use client';
+
+import { useState } from 'react';
+import { MoreHorizontal } from 'lucide-react';
+
+import { Button } from '<%- importPath("ui-component", { name: "button" }) %>';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '<%- importPath("ui-component", { name: "dropdown-menu" }) %>';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '<%- importPath("ui-component", { name: "alert-dialog" }) %>';
+import { <%= entity.pascalName %>Dialog } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "Dialog" }) %>';
+import { useRemove<%= entity.pascalName %> } from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
+import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+
+interface <%= entity.pascalName %>RowActionsProps {
+  <%= entity.camelName %>: <%= entity.pascalName %>;
+}
+
+export function <%= entity.pascalName %>RowActions({ <%= entity.camelName %> }: <%= entity.pascalName %>RowActionsProps) {
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const removeMutation = useRemove<%= entity.pascalName %>();
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon">
+            <span className="sr-only">Open menu</span>
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-32">
+          <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {/* Controlled, no trigger of its own - a DialogTrigger nested inside the
+          DropdownMenuItem above would fight the dropdown's own dismissal. */}
+      <<%= entity.pascalName %>Dialog
+        mode="edit"
+        entity={<%= entity.camelName %>}
+        trigger={null}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+      />
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete <%= entity.label.toLowerCase() %>?</AlertDialogTitle>
+            <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                removeMutation.mutate(<%= entity.camelName %>.id);
+                setDeleteOpen(false);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

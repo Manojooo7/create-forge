@@ -117,6 +117,23 @@ console.assert(
   'case is fixed regardless of structure'
 );
 
+// shadcn "Data Table" reusable pieces (Phase 2): fixed, written once per
+// project alongside `data-table`, same as the other FIXED_MAP entries above.
+console.assert(
+  resolvePath({ structure: 'modular', logicalType: 'data-table-column-header' }) ===
+    'components/data-table-column-header',
+  'data-table-column-header is fixed regardless of structure'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'data-table-pagination' }) === 'components/data-table-pagination',
+  'data-table-pagination is fixed regardless of structure'
+);
+console.assert(
+  resolvePath({ structure: 'atomic', logicalType: 'data-table-view-options' }) ===
+    'components/data-table-view-options',
+  'data-table-view-options is fixed regardless of structure'
+);
+
 console.assert(
   getSupportedLogicalTypes('modular').includes('component'),
   'getSupportedLogicalTypes(modular) includes component'

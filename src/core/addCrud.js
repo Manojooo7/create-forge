@@ -14,14 +14,17 @@ import { readManifest, writeManifest } from './manifest.js';
 import { buildContext } from './contextBuilder.js';
 import { promptCrudEntity } from './crudPrompts.js';
 import { writeCrudEntity, writeDataTable, REQUIRED_ADDONS } from './crudFiles.js';
+import { toPascalCase } from './entityResolver.js';
+import { toLabel } from './fieldRules.js';
 
 const REACT_TABLE_VERSION = '^8.0.0';
+const REACT_ROUTER_VERSION = '^7.0.0';
 
 /**
  * @param {string} projectRoot - absolute path to an already-scaffolded
  *   create-forge project (typically process.cwd())
  * @param {string} entityName - the entity to add, as passed on the CLI
- * @returns {Promise<{ entityName: string, reactTableAdded: boolean, packageManager: string }>}
+ * @returns {Promise<{ entityName: string, reactTableAdded: boolean, packageManager: string, routerInstructions: string|null }>}
  */
 export async function addCrudEntity(projectRoot, entityName) {
   const manifest = await readManifest(projectRoot);
@@ -43,14 +46,33 @@ export async function addCrudEntity(projectRoot, entityName) {
   // the same check the interactive name prompt itself uses.
   const entityConfig = await promptCrudEntity(usedNames, { presetName: entityName });
 
-  const context = buildContext({ ...manifest, projectName: manifest.packageName });
+  const hadAnyCrudEntities = manifest.crudEntities.length > 0;
+  // Include the entity being added so hasRouter()/routePath() resolve the
+  // same way they would if this entity had existed at scaffold time -
+  // otherwise the *first* add:crud on a router-less Vite project would
+  // compute hasRouter=false and silently skip writing its route file.
+  const context = buildContext({
+    ...manifest,
+    projectName: manifest.packageName,
+    crudEntities: [...manifest.crudEntities, entityConfig],
+  });
 
   await writeCrudEntity(projectRoot, context, entityConfig);
 
   let reactTableAdded = false;
   if ((entityConfig.listView ?? 'table') !== 'card') {
     await writeDataTable(projectRoot, context);
-    reactTableAdded = await ensureReactTableDependency(projectRoot);
+    reactTableAdded = await ensureDependency(projectRoot, '@tanstack/react-table', REACT_TABLE_VERSION);
+  }
+
+  // App.tsx isn't touched here - it may be hand-edited, and codemod-patching
+  // JSX safely is out of scope. Vite gets manual wiring instructions instead
+  // (Next's file-system router already picks the new route/page.tsx up with
+  // no App-level change needed).
+  let routerInstructions = null;
+  if (manifest.bundler === 'vite') {
+    const reactRouterAdded = await ensureDependency(projectRoot, 'react-router-dom', REACT_ROUTER_VERSION);
+    routerInstructions = buildRouterInstructions({ context, entityConfig, hadAnyCrudEntities, reactRouterAdded });
   }
 
   manifest.crudEntities = [...manifest.crudEntities, entityConfig];
@@ -60,27 +82,63 @@ export async function addCrudEntity(projectRoot, entityName) {
     entityName: entityConfig.name,
     reactTableAdded,
     packageManager: manifest.packageManager,
+    routerInstructions,
   };
 }
 
 /**
- * `packageJson.js` only adds `@tanstack/react-table` when a *scaffold-time*
- * CRUD entity uses a table/both view. If a project was scaffolded with no
- * CRUD entities and add:crud later adds one that needs a table, the
- * generated files would import a package that was never installed - patch
- * package.json directly rather than leave that broken.
+ * `packageJson.js` only adds a dependency when it's needed at *scaffold
+ * time*. When add:crud introduces the same need later (a table view needing
+ * `@tanstack/react-table`, or a Vite project's first CRUD entity needing
+ * `react-router-dom`), the generated files would import a package that was
+ * never installed - patch package.json directly rather than leave that
+ * broken.
  * @param {string} projectRoot - absolute path
+ * @param {string} name - dependency name
+ * @param {string} version - semver range to add
  * @returns {Promise<boolean>} whether the dependency was newly added
  */
-async function ensureReactTableDependency(projectRoot) {
+async function ensureDependency(projectRoot, name, version) {
   const pkgPath = path.join(projectRoot, 'package.json');
   const pkg = await fs.readJson(pkgPath);
 
-  if (pkg.dependencies?.['@tanstack/react-table']) {
+  if (pkg.dependencies?.[name]) {
     return false;
   }
 
-  pkg.dependencies = { ...pkg.dependencies, '@tanstack/react-table': REACT_TABLE_VERSION };
+  pkg.dependencies = { ...pkg.dependencies, [name]: version };
   await fs.writeFile(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf-8');
   return true;
+}
+
+/**
+ * Vite has no file-system router - `add:crud` writes the new entity's route
+ * component (via writeCrudEntity -> context.hasRouter) but never touches
+ * App.tsx itself, since it may be hand-edited. This builds the exact snippet
+ * the user needs to paste in by hand.
+ */
+function buildRouterInstructions({ context, entityConfig, hadAnyCrudEntities, reactRouterAdded }) {
+  const pascalName = toPascalCase(entityConfig.name);
+  const label = toLabel(entityConfig.plural);
+  const importPath = `@/${context.routePath(entityConfig.plural)}`;
+
+  const lines = [];
+  if (!hadAnyCrudEntities) {
+    lines.push(
+      reactRouterAdded
+        ? 'This is the first CRUD entity in this project - react-router-dom was added to package.json (run your install command), and App.tsx needs to be wired up for routing:'
+        : 'This is the first CRUD entity in this project - App.tsx needs to be wired up for routing:'
+    );
+    lines.push('');
+    lines.push("  import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';");
+  } else {
+    lines.push('Add the new route to App.tsx:');
+    lines.push('');
+  }
+  lines.push(`  import ${pascalName}Page from '${importPath}';`);
+  lines.push('  ...');
+  lines.push(`  <Link to="/${entityConfig.plural}">${label}</Link>`);
+  lines.push(`  <Route path="/${entityConfig.plural}" element={<${pascalName}Page />} />`);
+
+  return lines.join('\n');
 }

@@ -6,6 +6,7 @@
  * the CRUD templates themselves (PLAN.md §7f).
  */
 import { resolveFields, resolveDisplayField, toLabel } from './fieldRules.js';
+import { resolveMockRows } from './mockData.js';
 
 /**
  * @param {object} entityConfig - minimal+inferred entity config (name, plural,
@@ -22,6 +23,7 @@ export function resolveEntity(entityConfig) {
     fields = [],
     overrides = {},
     displayField: explicitDisplayField,
+    mockData: explicitMockData,
   } = entityConfig;
 
   if (!name) {
@@ -54,6 +56,7 @@ export function resolveEntity(entityConfig) {
     searchableFields: resolvedFields.filter((f) => f.searchable),
     filterableFields: resolvedFields.filter((f) => f.filterable),
     endpoints: resolveEndpoints({ plural, basePath }),
+    mockRows: resolveMockRows(resolvedFields, explicitMockData),
   };
 }
 

@@ -1,7 +1,8 @@
 /**
  * crudFiles
  * Writes CRUD entity modules (PLAN.md §7f): validation/types/service/hook/
- * columns/filters/component/store, all routed through the existing
+ * mock/filters/component/store, plus either `columns` (table view) or a
+ * `CardGrid` component (card view), all routed through the existing
  * PathResolver logical types - Modular/Atomic placement falls out for free,
  * no new placement logic. DataTable is a fixed-location component written
  * once per project, regardless of how many entities use it.
@@ -67,6 +68,24 @@ export async function writeDataTable(projectRoot, context) {
     `src/${context.path('data-table')}.tsx`,
     context
   );
+  await writeRenderedFile(
+    projectRoot,
+    path.join(CORE_TEMPLATES_DIR, 'components/data-table-column-header.tsx.ejs'),
+    `src/${context.path('data-table-column-header')}.tsx`,
+    context
+  );
+  await writeRenderedFile(
+    projectRoot,
+    path.join(CORE_TEMPLATES_DIR, 'components/data-table-pagination.tsx.ejs'),
+    `src/${context.path('data-table-pagination')}.tsx`,
+    context
+  );
+  await writeRenderedFile(
+    projectRoot,
+    path.join(CORE_TEMPLATES_DIR, 'components/data-table-view-options.tsx.ejs'),
+    `src/${context.path('data-table-view-options')}.tsx`,
+    context
+  );
 }
 
 /**
@@ -106,10 +125,19 @@ export async function writeCrudEntity(projectRoot, context, entityConfig) {
     `src/${context.path('hook', { feature, name: `use${entity.pascalName}` })}.ts`,
     entityContext
   );
+  if (entity.listView !== 'card') {
+    await writeRenderedFile(
+      projectRoot,
+      path.join(CRUD_TEMPLATES_DIR, 'columns.tsx.ejs'),
+      `src/${context.path('columns', { feature })}.tsx`,
+      entityContext
+    );
+  }
+
   await writeRenderedFile(
     projectRoot,
-    path.join(CRUD_TEMPLATES_DIR, 'columns.tsx.ejs'),
-    `src/${context.path('columns', { feature })}.tsx`,
+    path.join(CRUD_TEMPLATES_DIR, 'mock.ts.ejs'),
+    `src/${context.path('mock', { feature })}.ts`,
     entityContext
   );
 
@@ -134,6 +162,20 @@ export async function writeCrudEntity(projectRoot, context, entityConfig) {
     `src/${context.path('component', { feature, name: `${entity.pascalName}Dialog` })}.tsx`,
     entityContext
   );
+  await writeRenderedFile(
+    projectRoot,
+    path.join(CRUD_TEMPLATES_DIR, 'component/RowActions.tsx.ejs'),
+    `src/${context.path('component', { feature, name: `${entity.pascalName}RowActions` })}.tsx`,
+    entityContext
+  );
+  if (entity.listView === 'card') {
+    await writeRenderedFile(
+      projectRoot,
+      path.join(CRUD_TEMPLATES_DIR, 'component/CardGrid.tsx.ejs'),
+      `src/${context.path('component', { feature, name: `${entity.pascalName}CardGrid` })}.tsx`,
+      entityContext
+    );
+  }
   await writeRenderedFile(
     projectRoot,
     path.join(CRUD_TEMPLATES_DIR, 'component/ListPage.tsx.ejs'),

@@ -1,3 +1,39 @@
+<% if (hasRouter) { -%>
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+
+import { Button } from '<%- importPath("ui-component", { name: "button" }) %>';
+import { Toaster } from '<%- importPath("ui-component", { name: "sonner" }) %>';
+<% crudNavEntities.forEach((entity) => { -%>
+import <%= entity.pascalName %>Page from '@/<%= routePath(entity.plural) %>';
+<% }) -%>
+
+function App() {
+  return (
+    <BrowserRouter>
+      <div className="flex min-h-screen flex-col">
+        <nav className="flex items-center gap-2 border-b p-4">
+<% crudNavEntities.forEach((entity) => { -%>
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/<%= entity.plural %>"><%= entity.label %></Link>
+          </Button>
+<% }) -%>
+        </nav>
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<Navigate to="/<%= crudNavEntities[0].plural %>" replace />} />
+<% crudNavEntities.forEach((entity) => { -%>
+            <Route path="/<%= entity.plural %>" element={<<%= entity.pascalName %>Page />} />
+<% }) -%>
+          </Routes>
+        </main>
+        <Toaster richColors position='top-right'/>
+      </div>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+<% } else { -%>
 <% if (shadcn) { -%>
 import { Toaster } from '<%- importPath("ui-component", { name: "sonner" }) %>';
 <% } else if (apiClient) { -%>
@@ -17,3 +53,4 @@ function App() {
 }
 
 export default App;
+<% } -%>

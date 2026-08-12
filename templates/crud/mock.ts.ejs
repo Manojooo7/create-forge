@@ -1,0 +1,8 @@
+import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+
+/**
+ * Shown on the list page (with a banner) until `<%- entity.endpoints.list %>`
+ * responds for real - delete this file and its usage in
+ * <%= entity.pascalName %>ListPage once the backend is wired up.
+ */
+export const <%= entity.camelName %>MockData: <%= entity.pascalName %>[] = <%- JSON.stringify(entity.mockRows, null, 2) %>;

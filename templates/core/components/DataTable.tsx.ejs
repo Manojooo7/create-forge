@@ -5,71 +5,121 @@ import {
   type ColumnDef,
   flexRender,
   getCoreRowModel,
-  getPaginationRowModel,
+  // Only used so DataTablePagination's selected-row count
+  // (getFilteredSelectedRowModel) has a row model to derive from - there's
+  // no column-filter UI in this generator (entity search/filters are
+  // server-driven, composed in via the `toolbar` prop instead).
+  getFilteredRowModel,
   getSortedRowModel,
-  useReactTable,
+  type OnChangeFn,
+  type PaginationState,
+  type RowSelectionState,
   type SortingState,
+  useReactTable,
+  type VisibilityState,
 } from '@tanstack/react-table';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '<%- importPath("ui-component", { name: "table" }) %>';
+import { DataTablePagination } from '<%- importPath("data-table-pagination") %>';
+import { DataTableViewOptions } from '<%- importPath("data-table-view-options") %>';
 
-interface DataTableProps<TData> {
+interface DataTableProps<TData extends { id: string }> {
   columns: ColumnDef<TData, unknown>[];
   data: TData[];
   loading?: boolean;
+  /** Entity-specific search/filter controls, rendered left of the column-visibility toggle. */
+  toolbar?: React.ReactNode;
+  /** Total page count from the server - omit (with `pagination`/`onPaginationChange`) for cursor-paginated entities to hide the pagination bar and keep their own "Load more" control. */
+  pageCount?: number;
+  pagination?: PaginationState;
+  onPaginationChange?: OnChangeFn<PaginationState>;
 }
 
-export function DataTable<TData>({ columns, data, loading }: DataTableProps<TData>) {
+export function DataTable<TData extends { id: string }>({
+  columns,
+  data,
+  loading,
+  toolbar,
+  pageCount,
+  pagination,
+  onPaginationChange,
+}: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
+
+  const isManuallyPaginated = pagination !== undefined && onPaginationChange !== undefined;
 
   const table = useReactTable({
     data,
     columns,
-    state: { sorting },
+    getRowId: (row) => row.id,
+    state: {
+      sorting,
+      columnVisibility,
+      rowSelection,
+      ...(isManuallyPaginated ? { pagination } : {}),
+    },
+    enableRowSelection: true,
     onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
+    onPaginationChange,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    // Pagination is server-driven (see ListPage's use<Entity>List call) - no
+    // getPaginationRowModel here, `manualPagination` tells the table not to
+    // re-slice `data` (which is already exactly one page) client-side.
+    manualPagination: true,
+    pageCount: pageCount ?? -1,
   });
 
   return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {loading ? (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-24 text-center">
-                Loading...
-              </TableCell>
-            </TableRow>
-          ) : table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-1 items-center gap-2">{toolbar}</div>
+        <DataTableViewOptions table={table} />
+      </div>
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>
+                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
                 ))}
               </TableRow>
-            ))
-          ) : (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-24 text-center">
-                No results.
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-24 text-center">
+                  Loading...
+                </TableCell>
+              </TableRow>
+            ) : table.getRowModel().rows.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-24 text-center">
+                  No results.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      {isManuallyPaginated && <DataTablePagination table={table} />}
     </div>
   );
 }

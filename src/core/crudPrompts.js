@@ -13,10 +13,104 @@
  * everything else (overrides, basePath, displayField) stays inference-driven
  * and programmatic-only for now, per "smart defaults over configuration
  * explosion" (PLAN.md §5.4).
+ *
+ * CRUD_PRESETS (Task/Customer/Product/Order) short-circuit the field loop
+ * with sensible defaults for common entities; "Custom entity..." falls
+ * through to the original manual name+field authoring flow.
  */
 import { confirm, input, select } from '@inquirer/prompts';
 
 export const NAME_PATTERN = /^[a-z][a-zA-Z0-9]*$/;
+
+const CUSTOM_ENTITY_CHOICE = '__custom__';
+
+// Common entities users reach for first, with sensible fields pre-filled -
+// picking one skips the field-by-field authoring loop entirely. "Custom
+// entity..." always falls through to the original manual flow below.
+export const CRUD_PRESETS = [
+    {
+        key: 'task',
+        label: 'Task',
+        plural: 'tasks',
+        fields: [
+            { name: 'title', type: 'string' },
+            { name: 'description', type: 'string' },
+            { name: 'status', type: 'enum', values: ['todo', 'inProgress', 'done'] },
+            { name: 'priority', type: 'enum', values: ['low', 'medium', 'high'] },
+            { name: 'dueDate', type: 'date' },
+        ],
+        // Shown on the list page (with a warning banner) until the real
+        // endpoint responds - see src/core/mockData.js.
+        mockData: [
+            { title: 'Design homepage mockup', description: 'Explore three directions for the hero section.', status: 'inProgress', priority: 'high', dueDate: '2026-08-15' },
+            { title: 'Fix login redirect bug', description: 'Users land on 404 after SSO callback.', status: 'todo', priority: 'high', dueDate: '2026-08-12' },
+            { title: 'Write onboarding email copy', description: 'Draft the 3-part welcome sequence.', status: 'todo', priority: 'medium', dueDate: '2026-08-20' },
+            { title: 'Update dependency versions', description: 'Bump React and Vite to latest minor.', status: 'done', priority: 'low', dueDate: '2026-08-01' },
+            { title: 'Review Q3 roadmap doc', description: 'Leave comments before Friday planning.', status: 'inProgress', priority: 'medium', dueDate: '2026-08-14' },
+        ],
+    },
+    {
+        key: 'customer',
+        label: 'Customer',
+        plural: 'customers',
+        fields: [
+            { name: 'name', type: 'string' },
+            { name: 'email', type: 'string' },
+            { name: 'phone', type: 'string' },
+            { name: 'company', type: 'string' },
+            { name: 'status', type: 'enum', values: ['active', 'inactive'] },
+        ],
+        mockData: [
+            { name: 'Ava Thompson', email: 'ava.thompson@example.com', phone: '+1 (555) 201-3344', company: 'Northwind Traders', status: 'active' },
+            { name: 'Liam Carter', email: 'liam.carter@example.com', phone: '+1 (555) 484-2210', company: 'Initech', status: 'active' },
+            { name: 'Sofia Martinez', email: 'sofia.martinez@example.com', phone: '+1 (555) 730-9981', company: 'Globex Corp', status: 'inactive' },
+            { name: 'Noah Williams', email: 'noah.williams@example.com', phone: '+1 (555) 662-1150', company: 'Umbrella LLC', status: 'active' },
+            { name: 'Emma Davis', email: 'emma.davis@example.com', phone: '+1 (555) 398-7765', company: 'Soylent Inc', status: 'inactive' },
+        ],
+    },
+    {
+        key: 'product',
+        label: 'Product',
+        plural: 'products',
+        fields: [
+            { name: 'name', type: 'string' },
+            { name: 'sku', type: 'string' },
+            { name: 'price', type: 'number' },
+            { name: 'stock', type: 'number' },
+            { name: 'category', type: 'string' },
+        ],
+        mockData: [
+            { name: 'Wireless Mouse', sku: 'WM-1001', price: 24.99, stock: 152, category: 'Accessories' },
+            { name: 'Mechanical Keyboard', sku: 'MK-2002', price: 89.5, stock: 47, category: 'Accessories' },
+            { name: '27" 4K Monitor', sku: 'MN-3003', price: 349.0, stock: 12, category: 'Displays' },
+            { name: 'USB-C Hub', sku: 'HB-4004', price: 39.99, stock: 88, category: 'Accessories' },
+            { name: 'Standing Desk', sku: 'SD-5005', price: 429.0, stock: 5, category: 'Furniture' },
+        ],
+    },
+    {
+        key: 'order',
+        label: 'Order',
+        plural: 'orders',
+        fields: [
+            { name: 'orderNumber', type: 'string' },
+            { name: 'customer', type: 'relation', relatedEntity: 'customer' },
+            { name: 'total', type: 'number' },
+            { name: 'status', type: 'enum', values: ['pending', 'shipped', 'delivered', 'cancelled'] },
+            { name: 'orderDate', type: 'date' },
+        ],
+        mockData: [
+            { orderNumber: 'ORD-10021', customer: 'customer-1', total: 129.98, status: 'delivered', orderDate: '2026-07-28' },
+            { orderNumber: 'ORD-10022', customer: 'customer-2', total: 89.5, status: 'shipped', orderDate: '2026-08-02' },
+            { orderNumber: 'ORD-10023', customer: 'customer-3', total: 349.0, status: 'pending', orderDate: '2026-08-06' },
+            { orderNumber: 'ORD-10024', customer: 'customer-4', total: 39.99, status: 'cancelled', orderDate: '2026-07-30' },
+            { orderNumber: 'ORD-10025', customer: 'customer-5', total: 468.99, status: 'pending', orderDate: '2026-08-07' },
+        ],
+    },
+];
+
+export function findCrudPreset(key) {
+    return CRUD_PRESETS.find((preset) => preset.key === key.trim().toLowerCase());
+}
 
 export function validateIdentifier(label, value, usedNames) {
     const trimmed = value.trim();
@@ -61,20 +155,49 @@ export async function promptCrudEntities() {
  */
 export async function promptCrudEntity(usedNames, { presetName } = {}) {
     let name;
+    let preset;
+
     if (presetName !== undefined) {
         const result = validateIdentifier('Entity name', presetName, usedNames);
         if (result !== true) throw new Error(result);
         name = presetName.trim();
+
+        // `add:crud <entity>` already fixes the name via the CLI arg - if it
+        // happens to match a preset key, offer the shortcut instead of
+        // forcing the full manual field-authoring loop.
+        const matched = findCrudPreset(name);
+        if (matched) {
+            const usePreset = await confirm({
+                message: `Found predefined fields for "${matched.label}" - use them?`,
+                default: true,
+            });
+            if (usePreset) preset = matched;
+        }
     } else {
-        name = await input({
-            message: 'Entity name (singular, camelCase, e.g. "product"):',
-            validate: (value) => validateIdentifier('Entity name', value, usedNames),
+        const choice = await select({
+            message: 'Entity to add:',
+            choices: [
+                ...CRUD_PRESETS.map((p) => ({ name: p.label, value: p.key })),
+                { name: 'Custom entity...', value: CUSTOM_ENTITY_CHOICE },
+            ],
         });
+
+        if (choice === CUSTOM_ENTITY_CHOICE) {
+            name = await input({
+                message: 'Entity name (singular, camelCase, e.g. "product"):',
+                validate: (value) => validateIdentifier('Entity name', value, usedNames),
+            });
+        } else {
+            preset = CRUD_PRESETS.find((p) => p.key === choice);
+            const result = validateIdentifier('Entity name', preset.key, usedNames);
+            if (result !== true) throw new Error(result);
+            name = preset.key;
+        }
     }
 
     const plural = await input({
         message: 'Plural form (used in URLs/labels):',
-        default: `${name}s`,
+        default: preset?.plural ?? `${name}s`,
     });
 
     const pagination = await select({
@@ -91,15 +214,20 @@ export async function promptCrudEntity(usedNames, { presetName } = {}) {
         choices: [
             { name: 'Table', value: 'table' },
             { name: 'Card grid', value: 'card' },
-            { name: 'Both (toggleable)', value: 'both' },
         ],
         default: 'table',
     });
 
-    console.log(`  Now define fields for "${name}" (at least one required).`);
-    const fields = await promptCrudFields();
+    let fields;
+    if (preset) {
+        fields = preset.fields.map((field) => ({ ...field }));
+        console.log(`  Using predefined fields for "${name}": ${fields.map((f) => f.name).join(', ')}`);
+    } else {
+        console.log(`  Now define fields for "${name}" (at least one required).`);
+        fields = await promptCrudFields();
+    }
 
-    return { name, plural, pagination, listView, fields };
+    return { name, plural, pagination, listView, fields, mockData: preset?.mockData };
 }
 
 export async function promptCrudFields() {

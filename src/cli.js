@@ -36,6 +36,9 @@ export async function cli() {
                         )
                     );
                 }
+                if (result.routerInstructions) {
+                    console.log(chalk.yellow(`\n${result.routerInstructions}\n`));
+                }
             } catch (error) {
                 reportFatalError(error, 'Cancelled.');
             }

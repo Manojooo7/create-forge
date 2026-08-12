@@ -21,11 +21,22 @@ import type { <%= entity.pascalName %>, <%= entity.pascalName %>FormValues } fro
 interface <%= entity.pascalName %>DialogProps {
   mode: 'create' | 'edit';
   entity?: <%= entity.pascalName %>;
-  trigger?: ReactNode;
+  /** Pass `null` to render no trigger at all - the caller controls `open`/`onOpenChange` instead (see <%= entity.pascalName %>RowActions, which can't nest a DialogTrigger inside a dropdown item). */
+  trigger?: ReactNode | null;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function <%= entity.pascalName %>Dialog({ mode, entity: initial, trigger }: <%= entity.pascalName %>DialogProps) {
-  const [open, setOpen] = useState(false);
+export function <%= entity.pascalName %>Dialog({
+  mode,
+  entity: initial,
+  trigger,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
+}: <%= entity.pascalName %>DialogProps) {
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = onOpenChangeProp ?? setOpenState;
   const createMutation = useCreate<%= entity.pascalName %>();
   const updateMutation = useUpdate<%= entity.pascalName %>();
 
@@ -39,9 +50,11 @@ export function <%= entity.pascalName %>Dialog({ mode, entity: initial, trigger 
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ?? <Button>{mode === 'edit' ? 'Edit' : 'New <%= entity.label %>'}</Button>}
-      </DialogTrigger>
+      {trigger !== null && (
+        <DialogTrigger asChild>
+          {trigger ?? <Button>{mode === 'edit' ? 'Edit' : 'New <%= entity.label %>'}</Button>}
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{mode === 'edit' ? 'Edit <%= entity.label %>' : 'New <%= entity.label %>'}</DialogTitle>

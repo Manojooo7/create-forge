@@ -1,11 +1,22 @@
 // Test: RouterResolver
 import { resolveRoutePath, resolveShellPath, hasRouter } from '../src/core/routerResolver.js';
 
-// Vite has no router
+// Vite has no router by default - and no file-system routing even once one's
+// added, so a root/empty route still resolves to null.
 console.assert(resolveRoutePath({ bundler: 'vite' }) === null, 'vite route resolves to null');
 console.assert(resolveShellPath({ bundler: 'vite' }) === null, 'vite shell resolves to null');
-console.assert(hasRouter('vite') === false, 'vite has no router');
-console.assert(hasRouter('next') === true, 'next has a router');
+console.assert(hasRouter('vite') === false, 'vite has no router by default');
+console.assert(hasRouter('vite', false) === false, 'vite has no router when there are no CRUD entities');
+console.assert(hasRouter('vite', true) === true, 'vite gets a router once a CRUD entity exists');
+console.assert(hasRouter('next') === true, 'next always has a router');
+console.assert(hasRouter('next', false) === true, 'next has a router regardless of CRUD entities');
+
+// Vite + a named route (react-router-dom, PLAN.md §7f): a physical location
+// for the route component, not file-system routing.
+console.assert(
+  resolveRoutePath({ bundler: 'vite', route: 'products' }) === 'routes/products',
+  'vite+route "products" -> routes/products'
+);
 
 // Next App Router
 console.assert(

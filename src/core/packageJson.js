@@ -35,6 +35,11 @@ export function buildPackageJson(config) {
   if (bundler === 'next') {
     dependencies.next = '^15.0.0';
   }
+  // Vite has no file-system router - only add one when there's actually a
+  // CRUD entity to route to (PLAN.md §7f). Next always has its own router.
+  if (bundler === 'vite' && crudEntities.length) {
+    dependencies['react-router-dom'] = '^7.0.0';
+  }
   if (stateManagement === 'zustand') {
     dependencies.zustand = 'latest';
   }

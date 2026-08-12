@@ -133,6 +133,7 @@ try {
     'label',
     'textarea',
     'card',
+    'alert',
     'table',
     'checkbox',
     'radio-group',
@@ -287,9 +288,14 @@ try {
     'src/features/product/filters.tsx',
     'src/features/product/components/ProductForm.tsx',
     'src/features/product/components/ProductDialog.tsx',
+    'src/features/product/components/ProductRowActions.tsx',
     'src/features/product/components/ProductListPage.tsx',
     'src/store/productStore.ts',
     'src/components/DataTable.tsx',
+    'src/components/data-table-column-header.tsx',
+    'src/components/data-table-pagination.tsx',
+    'src/components/data-table-view-options.tsx',
+    'src/routes/products.tsx',
   ];
   for (const relPath of crudFiles) {
     console.assert(await fs.pathExists(path.join(crudRoot, relPath)), `${relPath} written for CRUD entity`);
@@ -298,7 +304,26 @@ try {
   const crudPkg = await fs.readJson(path.join(crudRoot, 'package.json'));
   console.assert(
     crudPkg.dependencies['@tanstack/react-table'] !== undefined,
-    '@tanstack/react-table dependency present when a CRUD entity uses listView table/both'
+    '@tanstack/react-table dependency present when a CRUD entity uses listView table'
+  );
+  console.assert(
+    crudPkg.dependencies['react-router-dom'] !== undefined,
+    'react-router-dom dependency present for Vite once a CRUD entity exists'
+  );
+  console.assert(
+    pkg.dependencies['react-router-dom'] === undefined,
+    'react-router-dom absent for a Vite project with no CRUD entities'
+  );
+
+  const columnsSource = await fs.readFile(path.join(crudRoot, 'src/features/product/columns.tsx'), 'utf-8');
+  console.assert(/id: 'select'/.test(columnsSource), 'generated columns include a row-selection column');
+  console.assert(/id: 'actions'/.test(columnsSource), 'generated columns include a row-actions column');
+
+  const crudAppTsx = await fs.readFile(path.join(crudRoot, 'src/App.tsx'), 'utf-8');
+  console.assert(/BrowserRouter/.test(crudAppTsx), 'Vite App.tsx wraps in BrowserRouter once a CRUD entity exists');
+  console.assert(
+    /<Route path="\/products"/.test(crudAppTsx),
+    'Vite App.tsx registers a route for the CRUD entity'
   );
 
   const manifest = await fs.readJson(path.join(crudRoot, '.create-forge.json'));
@@ -318,7 +343,7 @@ try {
   console.assert(
     !(await fs.pathExists(path.join(crudRoot, 'src/pages'))) &&
       !(await fs.pathExists(path.join(crudRoot, 'src/app'))),
-    'Vite has no router - no CRUD route page written'
+    "Vite's router (react-router-dom) doesn't use file-system routing - no src/pages or src/app"
   );
 
   const crudNextConfig = { ...crudConfig, projectName: 'sample-crud-next', bundler: 'next', router: 'app' };
@@ -326,6 +351,49 @@ try {
   console.assert(
     await fs.pathExists(path.join(crudNextRoot, 'src/app/products/page.tsx')),
     'CRUD route page written via RouterResolver for Next App Router'
+  );
+
+  // Card-grid list view (and generic fallback mock data for a non-preset
+  // entity) - a "card"-only project must not pull in DataTable/react-table
+  // at all, and must get a CardGrid instead of columns.tsx.
+  const noteFixture = {
+    name: 'note',
+    plural: 'notes',
+    pagination: 'offset',
+    listView: 'card',
+    fields: [
+      { name: 'title', type: 'string' },
+      { name: 'body', type: 'string' },
+      { name: 'pinned', type: 'boolean' },
+    ],
+  };
+  const cardConfig = { ...crudConfig, projectName: 'sample-crud-card', crudEntities: [noteFixture] };
+  const cardRoot = await generateProject(cardConfig);
+  console.assert(
+    await fs.pathExists(path.join(cardRoot, 'src/features/note/components/NoteCardGrid.tsx')),
+    'CardGrid written for a card-view entity'
+  );
+  console.assert(
+    !(await fs.pathExists(path.join(cardRoot, 'src/features/note/columns.tsx'))),
+    'columns.tsx NOT written for a card-view entity'
+  );
+  console.assert(
+    await fs.pathExists(path.join(cardRoot, 'src/features/note/mock.ts')),
+    'mock.ts written for a card-view (non-preset) entity too'
+  );
+  console.assert(
+    !(await fs.pathExists(path.join(cardRoot, 'src/components/DataTable.tsx'))),
+    'DataTable.tsx NOT written when every configured entity is card view'
+  );
+  const cardPkg = await fs.readJson(path.join(cardRoot, 'package.json'));
+  console.assert(
+    cardPkg.dependencies['@tanstack/react-table'] === undefined,
+    '@tanstack/react-table NOT installed when every configured entity is card view'
+  );
+
+  console.assert(
+    await fs.pathExists(path.join(crudRoot, 'src/features/product/mock.ts')),
+    'mock.ts written for a table-view entity too'
   );
 
   // Missing-addon guard: CRUD entities require tanstackQuery/apiClient/forms/shadcn.

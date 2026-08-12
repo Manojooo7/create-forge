@@ -74,14 +74,20 @@ export function inferField(field) {
     case 'date':
       // Rule 4: sortable + shown in table; createdAt/updatedAt are
       // read-only and excluded from create/edit forms.
+      //
+      // Typed (and validated) as a plain string, not `z.coerce.date()`/
+      // `Date` - JSON has no Date type, so a real API response and a native
+      // `<input type="date">` (Form.tsx.ejs) both hand back/expect a string
+      // (`YYYY-MM-DD`) here; typing this `Date` made the two disagree with
+      // each other and with react-hook-form's inferred field value type.
       inferred.rendering = 'date';
       inferred.sortable = true;
-      inferred.zodExpr = 'z.coerce.date()';
+      inferred.zodExpr = 'z.string().min(1)';
       if (READONLY_DATE_FIELDS.has(name)) {
         inferred.readOnly = true;
         inferred.excludeFromForm = true;
         inferred.required = false;
-        inferred.zodExpr = 'z.coerce.date().optional()';
+        inferred.zodExpr = 'z.string().optional()';
       }
       break;
 

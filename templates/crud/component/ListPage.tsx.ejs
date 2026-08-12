@@ -1,9 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+<% if (entity.pagination !== 'cursor') { -%>
+import type { PaginationState } from '@tanstack/react-table';
+<% } -%>
 
+<% if (entity.listView === 'card') { -%>
+import { <%= entity.pascalName %>CardGrid } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "CardGrid" }) %>';
+<% } else { -%>
 import { DataTable } from '<%- importPath("data-table") %>';
 import { <%= entity.camelName %>Columns } from '<%- importPath("columns", { feature: entity.name }) %>';
+<% } -%>
+import { Alert, AlertDescription, AlertTitle } from '<%- importPath("ui-component", { name: "alert" }) %>';
+import { <%= entity.camelName %>MockData } from '<%- importPath("mock", { feature: entity.name }) %>';
 <% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
 import { <%= entity.pascalName %>Filters, type <%= entity.pascalName %>FiltersValue } from '<%- importPath("filters", { feature: entity.name }) %>';
 <% } -%>
@@ -26,7 +35,7 @@ export function <%= entity.pascalName %>ListPage() {
   });
 <% } -%>
 <% if (entity.pagination === 'cursor') { -%>
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = use<%= entity.pascalName %>InfiniteList({
+  const { data, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = use<%= entity.pascalName %>InfiniteList({
 <% if (entity.searchableFields.length) { -%>
     search: filters.search || undefined,
 <% } -%>
@@ -34,12 +43,13 @@ export function <%= entity.pascalName %>ListPage() {
     <%= field.name %>: filters.<%= field.name %> !== 'all' ? filters.<%= field.name %> : undefined,
 <% }) -%>
   });
-  const rows = data?.pages.flatMap((page) => page.data) ?? [];
+  const usingFallback = !data;
+  const rows = data ? data.pages.flatMap((page) => page.data) : <%= entity.camelName %>MockData;
 <% } else { -%>
-  const [page, setPage] = useState(1);
-  const { data, isLoading } = use<%= entity.pascalName %>List({
-    page,
-    pageSize: 20,
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const { data, isError } = use<%= entity.pascalName %>List({
+    page: pagination.pageIndex + 1,
+    pageSize: pagination.pageSize,
 <% if (entity.searchableFields.length) { -%>
     search: filters.search || undefined,
 <% } -%>
@@ -47,7 +57,8 @@ export function <%= entity.pascalName %>ListPage() {
     <%= field.name %>: filters.<%= field.name %> !== 'all' ? filters.<%= field.name %> : undefined,
 <% }) -%>
   });
-  const rows = data?.data ?? [];
+  const usingFallback = !data;
+  const rows = data?.data ?? <%= entity.camelName %>MockData;
 <% } -%>
 
   return (
@@ -56,10 +67,47 @@ export function <%= entity.pascalName %>ListPage() {
         <h1 className="text-2xl font-semibold"><%= entity.pluralLabel %></h1>
         <<%= entity.pascalName %>Dialog mode="create" />
       </div>
+      {usingFallback && (
+        <Alert variant="destructive">
+          <AlertTitle>Showing sample data</AlertTitle>
+          <AlertDescription>
+            <%= entity.pluralLabel %> couldn&apos;t be loaded from <code><%- entity.endpoints.list %></code>
+            {isError ? ' (the request failed)' : ' yet'}. Connect your API, then delete{' '}
+            <code><%= entity.camelName %>MockData</code> (<%- importPath("mock", { feature: entity.name }) %>.ts)
+            and its use in this file — leaving it wired up after go-live will hide real failures behind fake data.
+          </AlertDescription>
+        </Alert>
+      )}
+<% if (entity.listView !== 'card' && entity.tableFields.some((f) => f.sortable)) { -%>
+      <Alert>
+        <AlertTitle>Sorting applies to the loaded page only</AlertTitle>
+        <AlertDescription>
+          Column sorting here is client-side - it reorders the <%= entity.pluralLabel.toLowerCase() %> already
+          fetched, not the full dataset on the server. Add a `sortBy`/`sortOrder` param to{' '}
+          <code><%= entity.camelName %>Service.list</code> and <code>use<%= entity.pascalName %>List</code> if you
+          need real server-side sorting.
+        </AlertDescription>
+      </Alert>
+<% } -%>
+<% if (entity.listView === 'card') { -%>
 <% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
       <<%= entity.pascalName %>Filters value={filters} onChange={setFilters} />
 <% } -%>
-      <DataTable columns={<%= entity.camelName %>Columns} data={rows} loading={isLoading} />
+      <<%= entity.pascalName %>CardGrid data={rows} />
+<% } else { -%>
+      <DataTable
+        columns={<%= entity.camelName %>Columns}
+        data={rows}
+<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+        toolbar={<<%= entity.pascalName %>Filters value={filters} onChange={setFilters} />}
+<% } -%>
+<% if (entity.pagination !== 'cursor') { -%>
+        pageCount={data?.meta.totalPages ?? 0}
+        pagination={pagination}
+        onPaginationChange={setPagination}
+<% } -%>
+      />
+<% } -%>
 <% if (entity.pagination === 'cursor') { -%>
       <div className="flex items-center justify-center">
         <button
@@ -70,20 +118,20 @@ export function <%= entity.pascalName %>ListPage() {
           {isFetchingNextPage ? 'Loading...' : hasNextPage ? 'Load more' : 'No more results'}
         </button>
       </div>
-<% } else { -%>
+<% } else if (entity.listView === 'card') { -%>
       <div className="flex items-center justify-end gap-2">
         <button
           className="text-sm text-muted-foreground disabled:opacity-50"
-          disabled={page <= 1}
-          onClick={() => setPage((p) => p - 1)}
+          disabled={pagination.pageIndex <= 0}
+          onClick={() => setPagination((p) => ({ ...p, pageIndex: p.pageIndex - 1 }))}
         >
           Previous
         </button>
-        <span className="text-sm">Page {page}</span>
+        <span className="text-sm">Page {pagination.pageIndex + 1}</span>
         <button
           className="text-sm text-muted-foreground disabled:opacity-50"
-          disabled={data ? page >= data.meta.totalPages : true}
-          onClick={() => setPage((p) => p + 1)}
+          disabled={data ? pagination.pageIndex + 1 >= data.meta.totalPages : true}
+          onClick={() => setPagination((p) => ({ ...p, pageIndex: p.pageIndex + 1 }))}
         >
           Next
         </button>

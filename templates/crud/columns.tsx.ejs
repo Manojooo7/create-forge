@@ -1,14 +1,41 @@
 import type { ColumnDef } from '@tanstack/react-table';
 
+<% if (entity.tableFields.some((f) => f.sortable)) { -%>
+import { DataTableColumnHeader } from '<%- importPath("data-table-column-header") %>';
+<% } -%>
+import { Checkbox } from '<%- importPath("ui-component", { name: "checkbox" }) %>';
+
 import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+import { <%= entity.pascalName %>RowActions } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "RowActions" }) %>';
 
 export const <%= entity.camelName %>Columns: ColumnDef<<%= entity.pascalName %>, unknown>[] = [
+  {
+    id: 'select',
+    header: ({ table }) => (
+      <Checkbox
+        checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+        aria-label="Select all"
+      />
+    ),
+    cell: ({ row }) => (
+      <Checkbox
+        checked={row.getIsSelected()}
+        onCheckedChange={(value) => row.toggleSelected(!!value)}
+        aria-label="Select row"
+      />
+    ),
+    enableSorting: false,
+    enableHiding: false,
+  },
 <% entity.tableFields.forEach((field) => { -%>
   {
     accessorKey: '<%= field.name %>',
-    header: '<%= field.label %>',
 <% if (field.sortable) { -%>
+    header: ({ column }) => <DataTableColumnHeader column={column} title="<%= field.label %>" />,
     enableSorting: true,
+<% } else { -%>
+    header: '<%= field.label %>',
 <% } -%>
 <% if (field.rendering === 'checkbox') { -%>
     cell: ({ row }) => (row.getValue('<%= field.name %>') ? 'Yes' : 'No'),
@@ -17,4 +44,10 @@ export const <%= entity.camelName %>Columns: ColumnDef<<%= entity.pascalName %>,
 <% } -%>
   },
 <% }) -%>
+  {
+    id: 'actions',
+    cell: ({ row }) => <<%= entity.pascalName %>RowActions <%= entity.camelName %>={row.original} />,
+    enableSorting: false,
+    enableHiding: false,
+  },
 ];

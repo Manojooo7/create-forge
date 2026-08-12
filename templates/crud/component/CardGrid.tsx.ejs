@@ -1,0 +1,48 @@
+<% if (entity.cardFields.length) { -%>
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '<%- importPath("ui-component", { name: "card" }) %>';
+<% } else { -%>
+import { Card, CardFooter, CardHeader, CardTitle } from '<%- importPath("ui-component", { name: "card" }) %>';
+<% } -%>
+import { <%= entity.pascalName %>RowActions } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "RowActions" }) %>';
+import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+
+interface <%= entity.pascalName %>CardGridProps {
+  data: <%= entity.pascalName %>[];
+}
+
+export function <%= entity.pascalName %>CardGrid({ data }: <%= entity.pascalName %>CardGridProps) {
+  if (!data.length) {
+    return <p className="text-muted-foreground text-sm">No results.</p>;
+  }
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {data.map((row) => (
+        <Card key={row.id}>
+          <CardHeader>
+            <CardTitle><%- `{String(row.${entity.displayField})}` %></CardTitle>
+          </CardHeader>
+<% if (entity.cardFields.length) { -%>
+          <CardContent className="flex flex-col gap-2 text-sm">
+<% entity.cardFields.forEach((field) => { -%>
+            <div>
+              <span className="text-muted-foreground"><%= field.label %>: </span>
+<% if (field.rendering === 'checkbox') { -%>
+              <span><%- `{row.${field.name} ? 'Yes' : 'No'}` %></span>
+<% } else if (field.rendering === 'date') { -%>
+              <span><%- `{new Date(row.${field.name} as unknown as string).toLocaleDateString()}` %></span>
+<% } else { -%>
+              <span><%- `{row.${field.name}}` %></span>
+<% } -%>
+            </div>
+<% }) -%>
+          </CardContent>
+<% } -%>
+          <CardFooter className="justify-end">
+            <<%= entity.pascalName %>RowActions <%= entity.camelName %>={row} />
+          </CardFooter>
+        </Card>
+      ))}
+    </div>
+  );
+}
