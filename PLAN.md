@@ -5,7 +5,7 @@
 **Developer:** Manoj (sole developer — planning, architecture, implementation)
 **Predecessor:** Prototyped earlier as `create-stackit`; superseded by the more structured `create-forge` architecture.
 **Timeline:** 14 weeks, 4 phases.
-**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. CRUD generator Phase 2 Pass 1 (field-inference engine + Product proof entity, real Vite/Next builds verified) complete 2026-07-15 - see §7h. Phase 2 Pass 2 (interactive entity/field prompts, gated on the 4 required addons, verified via a real scripted interactive run) complete 2026-07-27 - see §7i. Phase 2 Pass 3 (`add:crud <entity>` post-scaffold command, reusing `writeCrudEntity()` via a shared `.create-forge.json` manifest read) complete 2026-07-27 - see §7j. Next up: remaining CRUD test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, and cursor pagination.
+**Status:** Week 1 complete & verified. Week 2 (PathResolver + RouterResolver + type-strip pipeline + EJS renderer + filesystem writer + core templates) complete & verified as of 2026-07-02 - see §7a. Week 3 (Vite/Next entry templates + bundled shadcn (17) + PM install step) complete & verified as of 2026-07-04 - see §7b. Week 4 (Zustand + React Query templates; Atomic mapping; API client addon; validate all 12 combos) complete & verified as of 2026-07-05 - see §7d. Post-Week-4 hardening (Recommended/Custom setup flow, shared zod validation helpers, prompt test coverage) complete as of 2026-07-08 - see §7e. CRUD generator design locked 2026-07-12 - see §7f. Field-definition sourcing (shared field blocks + Zod-schema-first mode), endpoint resolution (inferred from `plural` + `basePath` override), and the edit-form dirty-state guard added to the CRUD design 2026-07-14 - see §7f. Engineering conventions doc (`CONTRIBUTING.md` - commands, data flow, git workflow, caching strategy, naming, code splitting) design locked 2026-07-14 - see §7g. CRUD generator Phase 2 Pass 1 (field-inference engine + Product proof entity, real Vite/Next builds verified) complete 2026-07-15 - see §7h. Phase 2 Pass 2 (interactive entity/field prompts, gated on the 4 required addons, verified via a real scripted interactive run) complete 2026-07-27 - see §7i. Phase 2 Pass 3 (`add:crud <entity>` post-scaffold command, reusing `writeCrudEntity()` via a shared `.create-forge.json` manifest read) complete 2026-07-27 - see §7j. Data Table UI overhaul, Vite routing, card grid list view, and fallback/mock data complete 2026-08-12 - see §7k. Next up: remaining CRUD test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, and cursor pagination.
 
 ---
 
@@ -39,14 +39,14 @@ These are final for 1.0. Locked before implementation to avoid churn.
 | **Package managers** | npm, pnpm, yarn | **bun explicitly excluded**; auto-detected via `npm_config_user_agent` |
 | **Node** | >= 20 required | `.nvmrc` pinned to `20` |
 | **Module system** | ESM | `"type": "module"` |
-| **CRUD table UI** | shadcn `table.tsx` + `@tanstack/react-table` | New dependency, added only when a generated CRUD entity uses `listView: 'table'` or `'both'` — see §7f |
+| **CRUD table UI** | shadcn `table.tsx` + `@tanstack/react-table`, full "Data Table" reference pattern (sorting, column visibility, row selection, row actions, manual pagination) | New dependency, added only when a generated CRUD entity uses `listView: 'table'` — see §7f, §7k |
 | **CRUD schema format** | Minimal + inferred | Field spec is `{ name, type }` (+ optional `overrides`); behavior (searchable/filterable/sortable/required/rendering) inferred by the 7 field-inference rules in §5.4, not hand-specified per field |
 | **CRUD field sourcing** | Inline, shared block, or Zod-first | Fields can be typed inline (default), reused across entities via a shared exported field-block array, or (`add:crud`-only) derived from a user-owned Zod schema via `schemaSource: 'external'` — see §7f |
 | **CRUD endpoint resolution** | Inferred from `plural`, overridable | Default REST paths (`GET /{plural}`, `GET /{plural}/:id`, etc.) are derived from the entity's `plural`; an entity-level `basePath` overrides this when the backend doesn't follow the convention — see §7f |
 | **Engineering conventions doc** | `CONTRIBUTING.md`, scaffolded once | Root-level, generated once (not regenerated by `add:crud`); covers commands, data flow, git branching/commits/PR/rebase policy, config-gated caching strategy, naming conventions, code-splitting/reusability guidance — see §7g |
 
-### Locked shadcn components (17)
-`button`, `input`, `table`, `dialog`, `alert-dialog`, `select`, `checkbox`, `textarea`, `label`, `radio-group`, `form`, `dropdown-menu`, `card`, `sonner`, `sheet`, `calendar`, `popover`
+### Locked shadcn components (17 original + 1 added in §7k)
+`button`, `input`, `table`, `dialog`, `alert-dialog`, `select`, `checkbox`, `textarea`, `label`, `radio-group`, `form`, `dropdown-menu`, `card`, `sonner`, `sheet`, `calendar`, `popover` — plus `alert` (added 2026-08-12, §7k, for the CRUD fallback-data/sorting-caveat banners).
 
 ### Additional locked dependencies
 `lucide-react`, `date-fns`, `sonner`, `react-day-picker`
@@ -89,7 +89,7 @@ Build the engine that turns user config into an actual project on disk.
 Full design locked 2026-07-12 — see §7f for the complete write-up. Summary:
 - **Dual invocation**: scaffold-time (entity/field prompts alongside the existing addon questions, generated as part of the initial `generateProject()`) **and** a new post-scaffold `create-forge add:crud <entity>` command that adds a module to an already-scaffolded project.
 - **Minimal + inferred schema** — fields are just `{ name, type }` (+ optional per-field `overrides`); behavior (searchable/filterable/sortable/required/rendering) comes from the **7 field-inference rules** (finalized in §7f), not hand-specified per field.
-- **New dependency**: `@tanstack/react-table`, gated behind CRUD entities that use `listView: 'table' | 'both'` (same gating pattern as `axios`/`--api-client`).
+- **New dependency**: `@tanstack/react-table`, gated behind CRUD entities that use `listView: 'table'` (same gating pattern as `axios`/`--api-client`).
 - **New manifest file**: `.create-forge.json`, written at scaffold time, so `add:crud` can rebuild the render context without re-asking every scaffold-time question.
 - Every generated file routes through the **existing** PathResolver logical types (`validation`, `types`, `service`, `hook`, `columns`, `filters`, `component`, `store`) — Modular/Atomic placement falls out for free, no new placement logic needed.
 - **Test modules:** Order, Product, Customer, BlogPost, Task — across **both** folder structures, covering relation fields (Order→Customer), enum/status, boolean, date, and at least one cursor-paginated entity alongside the offset default.
@@ -186,7 +186,7 @@ There is **no file/code yet that actually generates the project directory**. In 
 
 ### Implemented files
 - **`src/core/pathResolver.js`** — `resolvePath({ structure, logicalType, feature, name })` maps logical types (`component`, `hook`, `service`, `types`, `validation`, `columns`, `filters`, `store`, `ui-component`) to physical paths under `src/`, for the **modular** structure. `lib-utils`/`query-client` are structure-independent (`FIXED_MAP`). Atomic dispatches through the same function but throws a clear "not yet implemented - planned for Week 4" error, so adding atomic later is additive (no call-site changes). Also exposes `resolveImport()` (prefixes `@/`) and `getSupportedLogicalTypes()`.
-- **`src/core/routerResolver.js`** — `resolveRoutePath()` / `resolveShellPath()` / `hasRouter()`. Vite returns `null` (no router); Next resolves `app/<route>/page` vs `pages/<route>` (and root `app/page` / `pages/index`), plus shell files `app/layout` / `pages/_app`. Deliberately independent of `PathResolver` per the locked architecture principle (router placement ≠ folder structure).
+- **`src/core/routerResolver.js`** — `resolveRoutePath()` / `resolveShellPath()` / `hasRouter()`. At Week 2, Vite returned `null` (no router) unconditionally; Next resolves `app/<route>/page` vs `pages/<route>` (and root `app/page` / `pages/index`), plus shell files `app/layout` / `pages/_app`. Deliberately independent of `PathResolver` per the locked architecture principle (router placement ≠ folder structure). **Superseded by §7k**: Vite now gets `react-router-dom` (and a route per entity) whenever the project has at least one CRUD entity — the Week 2 "Vite has no router" statement is historical, not current behavior.
 - **`src/core/typeStrip.js`** — wraps `detype.transform()`. `stripTypes(source, tsFilename)`, `jsExtensionFor()`, and `deriveForLanguage({ source, tsFilename, language })` which is the single entry point templates use: returns TS unchanged or strips + renames to `.js`/`.jsx` for JS.
 - **`src/core/renderer.js`** — thin EJS wrapper: `renderTemplate(string, context)` / `renderTemplateFile(path, context)`.
 - **`src/core/contextBuilder.js`** — `buildContext(config)` builds the EJS render context from a project config, binding `path()`, `importPath()`, `routePath()`, `shellPath()` helpers so templates never hardcode paths (per architecture principle #1).
@@ -368,7 +368,7 @@ const productEntity = {
   name: 'product',
   plural: 'products',
   pagination: 'offset',        // 'offset' | 'cursor', default 'offset' — see below
-  listView: 'table',           // 'table' | 'card' | 'both'
+  listView: 'table',           // 'table' | 'card' — 'both' (toggleable) was in the original draft but was never implemented and was dropped from the prompt/schema, see §7k
   fields: [
     { name: 'name', type: 'string' },
     { name: 'description', type: 'string' },
@@ -437,7 +437,7 @@ The same generated form/dialog is used for both create and edit (per the `compon
 - The submit handler itself also short-circuits on `!isDirty` as a defense-in-depth guard, in case the disabled state is bypassed (e.g. a stale re-render or a submit triggered programmatically).
 
 ### New dependency: `@tanstack/react-table`
-Added to `package.json` only when at least one generated entity uses `listView: 'table' | 'both'` — same conditional-dependency pattern as `axios` behind `--api-client` (§7c). `DataTable` itself (sorting/pagination/column-visibility wrapper over shadcn's `table.tsx`) is a **fixed-location template** (`templates/core/components/DataTable.tsx.ejs`, written once per project via `FIXED_MAP`, not per entity) — individual entities only supply their `columns` output to it.
+Added to `package.json` only when at least one generated entity uses `listView: 'table'` — same conditional-dependency pattern as `axios` behind `--api-client` (§7c). `DataTable` itself (sorting/pagination/column-visibility wrapper over shadcn's `table.tsx`) is a **fixed-location template** (`templates/core/components/DataTable.tsx.ejs`, written once per project via `FIXED_MAP`, not per entity) — individual entities only supply their `columns` output to it. Upgraded to the full shadcn "Data Table" reference pattern in §7k (row selection, row actions, column-visibility toggle, manual-pagination bar) — this paragraph's "sorting/pagination/column-visibility wrapper" description predates that pass.
 
 ### Test modules (Definition of Done, §10)
 Order, Product, Customer, BlogPost, Task — generated across **both** Modular and Atomic — deliberately chosen to exercise every field-inference rule and both pagination branches: Order→Customer (relation), Product (enum `status`, number `price`), Customer (`email` inference), BlogPost (cursor pagination, `content` textarea), Task (`boolean` + `date` fields).
@@ -488,7 +488,7 @@ First implementation pass on the CRUD generator locked in §7f: the generation *
 - **`templates/crud/*.ejs`** — `validation`, `types`, `service`, `hook` (offset branch exercised; cursor branch written per the locked §7f shapes but unexercised until a cursor test entity lands), `columns`, `filters`, `component/{Form,Dialog,ListPage}`, `store`, `route/page`.
 - **`templates/core/components/DataTable.tsx.ejs`** — fixed-location `@tanstack/react-table` wrapper over the bundled shadcn `table.tsx`.
 - **`src/core/pathResolver.js`** — new `FIXED_MAP` entry `'data-table'` → `components/DataTable`.
-- **`src/core/packageJson.js`** — `@tanstack/react-table` added as a dependency, gated on any CRUD entity using `listView: 'table' | 'both'` (same conditional pattern as `axios`).
+- **`src/core/packageJson.js`** — `@tanstack/react-table` added as a dependency, gated on any CRUD entity using `listView: 'table'` (same conditional pattern as `axios`).
 - **`src/core/generate.js`** — wires `writeCrudEntities()` in; writes the `.create-forge.json` manifest (§7f) at the end of every scaffold, independent of whether CRUD entities are present.
 
 ### Bugs caught by the real build (not by unit tests or `tsc` in isolation)
@@ -568,6 +568,104 @@ Implements the post-scaffold entry point locked in §7f: `create-forge add:crud 
 
 ---
 
+## 7k. CRUD Generator — Data Table UI overhaul, Vite routing, card grid, fallback data — Completed & Verified ✅ (2026-08-12)
+
+Four rounds of follow-on work after §7j, all landed in a single commit (`5b5e760`, "Modify data tbale ui and fix list and card view"). Not previously written up here — this section closes that gap.
+
+### Round 1 — shadcn "Data Table" reference pattern + Vite routing
+- **`templates/core/components/DataTable.tsx.ejs`** rewritten to the full shadcn Data Table pattern: row selection (`enableRowSelection`, `getRowId: (row) => row.id`), a `toolbar` prop slot, composed `DataTableViewOptions` (column-visibility toggle) and `DataTablePagination` (rows-per-page, page X of Y, first/prev/next/last, selected-count) — new fixed-location templates `data-table-column-header.tsx.ejs`, `data-table-pagination.tsx.ejs`, `data-table-view-options.tsx.ejs`, all new `pathResolver.js` `FIXED_MAP` entries. Switched to `manualPagination: true` — the previous embedded `getPaginationRowModel()` was silently truncating rows (client page size 10 vs server-paginated 20-row batches), a real bug, not just a UI gap.
+- **`templates/crud/columns.tsx.ejs`** — prepended a `select` checkbox column, appended an `actions` column rendering the new **`templates/crud/component/RowActions.tsx.ejs`** (per-row Edit/Delete dropdown; Edit opens a controlled `Dialog` to avoid Radix dropdown/dialog nesting conflicts, Delete opens an `AlertDialog` calling the generated `useRemoveX()`).
+- **Vite gained a router.** `src/core/routerResolver.js`'s `hasRouter(bundler, hasCrudEntities)` now returns `true` for Vite when the project has ≥1 CRUD entity (was always `false`); `resolveRoutePath()` returns a real route path for Vite in that case. `react-router-dom` added to `package.json` when gated on. `templates/vite/App.tsx.ejs` rewritten to wrap in `BrowserRouter`/`Routes`/`Route` per entity with nav `Link`s when `hasRouter`. Confirmed via `AskUserQuestion` before implementing (user picked "Add react-router-dom"). Next.js App/Pages Router entries also got nav links via `crudNavEntities`.
+- Fixed in passing: `addCrud.js` computed `hasRouter` from the manifest's *existing* `crudEntities` before appending the entity being added, so the very first `add:crud` on a router-less Vite project skipped writing its own route file — fixed by including the new entity in the context build.
+
+### Round 2 — VS Code `.ejs` tooling (not shipped to generated projects)
+- **`.vscode/settings.json`** + **`.vscode/extensions.json`** (both gitignored, dev-only, editing *this* repo's own `.ejs` templates — not part of `templates/` output): `files.associations` maps `*.tsx.ejs`→`typescriptreact` etc., overriding the `digitalbrainstem.javascript-ejs-support` extension's own `*.ejs`→`html` default that was producing false-positive diagnostics on JSX content; that extension is flagged as `unwantedRecommendations`.
+
+### Round 3 — Card grid list view + fallback/mock data
+- `entity.listView === 'card'` was previously a no-op (only gated whether `@tanstack/react-table` got installed at all — `ListPage.tsx.ejs` always rendered `DataTable` regardless). Fixed: new **`templates/crud/component/CardGrid.tsx.ejs`** (responsive grid of shadcn `Card`s, reusing the same `RowActions` component as the table), and `ListPage.tsx.ejs` now branches on `entity.listView`. `crudFiles.js` writes `columns.tsx`/`CardGrid.tsx.ejs` mutually exclusively based on `listView`.
+- **New `src/core/mockData.js`**: `resolveMockRows(resolvedFields, explicitMockData, count = 6)` — curated rows for entities that supply them (the 4 presets), generic field-type-driven synthesis otherwise. Attached as `entity.mockRows` in `entityResolver.js`, written unconditionally per entity via new `templates/crud/mock.ts.ejs` (`mock` logical type added to `pathResolver.js`).
+- **`src/core/crudPrompts.js`** — each of the 4 `CRUD_PRESETS` (Task/Customer/Product/Order) now carries 5 curated `mockData` rows.
+- **`templates/crud/component/ListPage.tsx.ejs`** — `usingFallback = !data` (true while loading or on error, false the instant any real response arrives, even an empty list); `rows = data?.data ?? mockData`. Renders a **destructive `Alert` banner** naming the real endpoint and instructing the developer to wire it up and delete the mock file/usage — decided via explicit user direction after an initial multiple-choice question was rejected in favor of free-text guidance ("banner... clear instruction... otherwise it will create a mess").
+- New **`templates/shadcn/alert.tsx.ejs`** (18th bundled shadcn component — §2's "17 components" count is now stale by one, see Known gaps below).
+
+### Round 4 — Targeted fixes from the post-Round-3 known-issues list
+1. **Date field type bug fixed at the root** (`src/core/fieldRules.js`, `case 'date':`): was `zodExpr: 'z.coerce.date()'`, inferring a `Date`-typed field — but a native `<input type="date">` and a real JSON API both hand back/expect a `string`, so this broke `tsc` in `Form.tsx.ejs` for any entity with a writable date field (including the Task preset's `dueDate`). Now `zodExpr: 'z.string().min(1)'` (`.optional()` for `createdAt`/`updatedAt`-style read-only fields). This also let a Round-3 workaround (`serializeMockRows()` wrapping mock date values in `new Date(...)`) be reverted — `mock.ts.ejs` is back to plain `JSON.stringify(entity.mockRows, null, 2)`.
+2. **`'Both (toggleable)'` removed** from `crudPrompts.js`'s `listView` select — it gated nothing (see Round 3's opening note) and was never implemented; only `'table'`/`'card'` remain in the prompt, schema comment, and every `'table' | 'both'` dependency-gating check (now just `=== 'table'`).
+3. **Client-side-sorting caveat banner** — `ListPage.tsx.ejs` renders a second, permanent (not fallback-gated) `Alert` whenever the entity has ≥1 sortable table column, noting that `@tanstack/react-table` sorting here only reorders the already-fetched page, not the full server dataset.
+4. **Deferred, no action taken**: `add:crud`'s inability to auto-wire a brand-new Vite `App.tsx` router import when bootstrapping CRUD on a project with zero prior entities (the router-instructions-printed-to-console workaround from Round 1 still stands) — explicitly held pending user feedback.
+
+### Verified
+- `npm run lint` clean; `node --test` full suite (11 files) green throughout all four rounds.
+- Real Vite project generated (Task preset with `dueDate`/`createdAt` date fields + curated mock data, plus a card-view custom entity) → `npm install`, `tsc --noEmit` (clean, including the date-field fix), `vite build` clean.
+- Real Next App Router project generated and built clean (Round 1's table/routing changes).
+- Manually inspected generated `ListPage.tsx` output for both the fallback banner and the sorting-caveat banner rendering correctly.
+
+### Known gaps / carried forward
+- **§2's "Locked shadcn components (17)" list is now stale** — `alert` is an 18th bundled component (Round 3) not added to that list. Cosmetic doc gap, not a behavior gap.
+- `add:crud`'s Vite router auto-wiring limitation (Round 4, item 4) — open, deliberately deferred pending user feedback, not tracked as a bug.
+- No unit tests specifically assert the new `zodExpr: 'z.string().min(1)'` date behavior or the `'both'` option's removal — covered so far only by full generation + `tsc`/`vite build` checks and the fact that no existing test asserted the old behavior either. Minor coverage gap if strict regression protection is wanted later.
+- Customer/BlogPost/Task test modules (carried forward since §7h) still haven't been exercised through the interactive flow or `add:crud`, and cursor pagination + Atomic structure still haven't been run through the card-grid/mock-data/table-UI paths added in this section specifically.
+
+---
+
+## 7l. CRUD Template Overrides + Generic Hooks/Services — Design (Locked 2026-09-06)
+
+**Not yet implemented** — design locked here first, per this project's own working method (§6, "lock decisions before implementation"). Implementation starts from part A below once work resumes.
+
+### Motivation
+§7f/§7h's CRUD output is fully generated per entity: `service.ts`/`hook.ts`/`Form.tsx`/`columns.tsx`/etc. are all EJS templates that bake per-field loops into static per-entity source at generation time. A user who wants their own component/hook/service style today has to either hand-edit generated output after the fact (loses "always-regenerated" safety on the always-regenerated logical types, §7f's output table) or fork create-forge itself. This section locks a way to let a user supply their own version of these files, on a per-project basis, without editing create-forge's own template tree.
+
+### Part A — Generic hook/service factories (changes the *default* output, not just an override path)
+`hook.ts.ejs`/`service.ts.ejs` are the two logical types that need almost no per-field looping - just entity naming, an endpoint/query-key, and a binary fork on `pagination`. That means they don't need per-entity codegen at all; a generic, project-level factory (parametrized by TypeScript generics + a runtime config object) covers every entity.
+- Four new **fixed-location** files (written once per project, same pattern as `DataTable.tsx`, §7f/§7h): `src/lib/crud/createOffsetCrudService.ts`, `createCursorCrudService.ts`, `createOffsetCrudHooks.ts`, `createCursorCrudHooks.ts`. Each only written if at least one configured entity actually uses that pagination mode (mirrors `writeCrudEntities()`'s existing `needsDataTable` gating - no dead unused-generic-file noise in a project that's all-offset or all-cursor).
+- `templates/crud/service.ts.ejs` / `hook.ts.ejs` shrink to a few lines of glue: `export const taskService = createOffsetCrudService<Task, TaskCreateInput, TaskUpdateInput>({ basePath: '/tasks' })`, and hooks destructure `useList`/`useGet`/`useCreate`/`useUpdate`/`useRemove` out of the factory call into the entity-named exports every other generated file already imports (`useTaskList`, `useCreateTask`, ...) - **no downstream template changes needed**, the public import surface is unchanged, only what's behind it.
+- New `pathResolver.js` `FIXED_MAP` entries for the four factory files; `crudFiles.js` writes them alongside `writeDataTable()`.
+
+### Part B — Per-entity field-metadata export (new, always-regenerated)
+New `templates/crud/fields.ts.ejs` → `src/features/<entity>/fields.ts`, serializing `entity.resolvedFields` (name/label/type/rendering/required/sortable/filterable/showInTable/showInCard/values/relatedEntity - the same data `resolveFields()` already computes, just written to disk instead of staying EJS-context-only) as a typed array, same `JSON.stringify` pattern already used by `mock.ts.ejs`. New `field-meta` PathResolver logical type (`features/<feature>/fields` modular, `fields/<feature>` atomic).
+This file's only purpose is to make Part C possible for components: a plain, non-templated override of `Form.tsx`/`columns.tsx`/`CardGrid.tsx` has no per-field loop of its own, so it needs the field list handed to it as runtime data instead. **The *default* `Form.tsx.ejs`/`columns.tsx.ejs`/`CardGrid.tsx.ejs` templates are unchanged by this section** - they keep generating hardcoded per-field JSX exactly as today; `fields.ts` is additive, zero regression risk to already-verified output.
+
+### Part C — Override resolution: plain file first, `.ejs` optional
+For every overridable relative path (the per-entity glue - `validation.ts`, `types.ts`, `service.ts`, `hook.ts`, `fields.ts`, `columns.tsx`, `mock.ts`, `filters.tsx`, `component/{Form,Dialog,RowActions,CardGrid,ListPage}.tsx`, `store.ts`, `route/page.tsx` - plus the 4 Part-A factory files), resolution checks, in order:
+1. `<projectRoot>/.create-forge/templates/crud/<relativePath>` (**plain** `.ts`/`.tsx`, e.g. `component/Form.tsx`) - used byte-for-byte, no EJS rendering pass at all (still passed through `deriveForLanguage`/`detype` for JS-language projects, same as everything else).
+2. `<projectRoot>/.create-forge/templates/crud/<relativePath>.ejs` - EJS-rendered with the full `entity`/`context` render context, for anyone who *does* want per-field interpolation (e.g. a customized but still per-entity-generated component).
+3. create-forge's own built-in `.ejs` (unchanged fallback).
+
+This directly answers "why force EJS" (session discussion, 2026-09-06): EJS was only ever a property of the *built-in* templates choosing to hardcode field loops into generated source; a plain override just has to be a normal, generic, prop/data-driven component (reading `fields.ts` from Part B for the components that need per-field UI) - which is exactly what a React/TS developer would write unprompted, no templating knowledge required.
+- New `src/core/templateOverrides.js`: the resolver above, plus a **typo/unrecognized-file guard** - diffs the override directory's actual contents (checking both the plain and `.ejs` form of every known path) against the known-paths list, and prints one warning per generation run naming anything that matches neither form of any known path (catches e.g. `Forms.tsx` silently never being picked up).
+- `templateWriter.js` gets a sibling to `writeRenderedFile()` that skips the EJS pass when the resolved file is plain; `crudFiles.js`'s write calls route through the resolver instead of hardcoded `path.join(CRUD_TEMPLATES_DIR, ...)`.
+
+### Part D — Manifest linkage
+`manifest.js`'s `buildManifest()` adds `crudTemplatesDir: '.create-forge/templates/crud'` - a fixed default, written for every project regardless of whether it's used (harmless if the directory never exists). `contextBuilder.js` threads the same default into `context.crudTemplatesDir` for scaffold-time generation, before the manifest itself has been written. `add:crud` reads the value from the manifest, so both entry points always agree on where to look without re-deriving the convention. Not user-configurable in v1 - one sane default, no new prompt/flag surface for something with only one reasonable value.
+
+### Part E — `eject:crud [name]` command
+Copies built-in template file(s) *out of create-forge and into the user's project*, at `.create-forge/templates/crud/...`, mirroring the exact relative-path/subfolder layout of `templates/crud/` in this repo - so the user has a real, guaranteed-correct starting point to edit instead of writing an override from a blank file, and doesn't have to reverse-engineer available EJS variables (`entity.*`, `importPath()`, etc.) by reading create-forge's own source.
+- **No name** (`create-forge eject:crud`) - ejects *every* overridable template: all the per-entity ones listed in Part C, plus the 4 Part-A factory files.
+- **With a name** (`create-forge eject:crud component/Form`) - ejects just that one file, e.g. to `.create-forge/templates/crud/component/Form.tsx.ejs`.
+- Every ejected copy lands as `.ejs` (the only form create-forge has internally - the built-in *is* templated), with a prepended header comment documenting that file's available render context and, where relevant, the export/props contract other templates expect from it (e.g. what `ListPage.tsx.ejs` expects `Form.tsx.ejs` to accept). From there the user either keeps editing it as `.ejs` (retaining `entity.*` interpolation), or hand-converts it to a plain static file and drops the `.ejs` suffix - both forms are picked up by the Part C resolver on the next generation.
+- Only writes into the override folder - **nothing in already-generated `src/` output changes** until the user next runs `create-forge` (scaffold) or `add:crud <entity>`, since those are the only two call sites that read the override folder at all.
+- Refuses to overwrite an existing override file (no silent clobber over user edits), same "don't clobber" principle as `ensureEmptyDir` (§7a).
+
+### Edge cases (locked as part of this design, not deferred)
+1. **Partial override breaking a downstream contract** - e.g. overriding `Form.tsx`'s props so `Dialog.tsx.ejs`/`ListPage.tsx.ejs` (still built-in) no longer call it correctly. A real `tsc` failure, not preventable by create-forge; mitigated (not eliminated) by the eject command's contract-doc header comment.
+2. **Typo'd override filename** - caught by Part C's unrecognized-file warning, not a hard failure.
+3. **JS-only projects** - overrides are still authored as TypeScript (`.ts`/`.tsx`, plain or `.ejs`) and run through the same `detype` derivation as built-ins, preserving "author once in TS" (§5.1) even for user-supplied files. No separate JS-only override path.
+4. **`add:crud` vs scaffold-time** - the resolver lives inside `writeCrudEntity()`/`writeCrudEntities()` (not duplicated per entry point), so both automatically respect overrides for free, per §7f's existing "one core implementation, two entry points" principle.
+5. **Overrides added after entities already exist** - no retroactive regeneration of previously-generated files; consistent with existing "always-regenerated only when you re-run generation for that entity" behavior (§7f's output table), not a new inconsistency.
+6. **Malformed override content** (invalid EJS, or a plain file with a syntax error) - surfaces as a render/build-time error, same failure mode as a broken built-in template; render errors get a clearer "error in your custom template at `<path>`" wrapper so it doesn't read as a create-forge bug.
+7. **DataTable / shadcn / other non-CRUD templates** - explicitly **out of scope** for this section; only the per-entity CRUD glue (Part C's list) and the 4 new factory files (Part A) are overridable. `DataTable.tsx` and its `data-table-*` siblings stay fixed/built-in.
+
+### Files to touch (implementation checklist)
+New: `templates/core/lib/crud/{createOffsetCrudService,createCursorCrudService,createOffsetCrudHooks,createCursorCrudHooks}.ts.ejs`, `templates/crud/fields.ts.ejs`, `src/core/templateOverrides.js`, `src/core/ejectCrud.js`.
+Changed: `templates/crud/service.ts.ejs`, `templates/crud/hook.ts.ejs`, `src/core/pathResolver.js` (4 factory `FIXED_MAP` entries + `field-meta` logical type), `src/core/crudFiles.js` (route every write through the resolver, write the 4 factory files), `src/core/manifest.js` + `src/core/contextBuilder.js` (`crudTemplatesDir`), `src/core/templateWriter.js` (plain-write sibling to `writeRenderedFile`), `src/cli.js` (new `eject:crud` command).
+Tests: resolver prefers plain over `.ejs` over built-in; typo warning fires; factory files written once and only for pagination modes actually used; per-entity glue correctly imports/calls the factory; `fields.ts` written and matches `resolvedFields`; `eject:crud` no-clobber and both no-name/with-name forms.
+
+### Open items for implementation time
+- Exact TypeScript shape of the generic factories' config objects (e.g. whether `createOffsetCrudService` takes `basePath` alone and derives the five REST calls, or takes explicit per-call overrides) - not yet locked, decide when Part A is actually written.
+- Whether `fields.ts`'s exported shape should include the codegen-only `zodExpr`/`defaultValueExpr` strings (currently leaning toward excluding them - runtime-meaningless, would just be dead weight in the bundle) - decide during Part B implementation.
+
+---
+
 ## 8. The 12 Structural Combinations
 
 Validation target for Phase 1. Six Modular TS combos hand-tested (Week 2-3); JS spot-checked. Atomic's PathResolver mapping landed in Week 4 (§7d) and one Atomic combo (Vite + TS) was hand-tested end-to-end as part of that work - the remaining five Atomic combos are implemented (same code path, same PathResolver dispatch) but not yet individually hand-run.
@@ -609,6 +707,8 @@ Phase 2 (W5–8)  CRUD generator
       ✅ .create-forge.json manifest written every scaffold - see §7h
       ✅ Interactive entity/field prompts - one-at-a-time loop, gated on 4 required addons - 2026-07-27, see §7i
       ✅ add:crud post-scaffold command - reads the manifest, reuses writeCrudEntity() - 2026-07-27, see §7j
+      ✅ Data Table UI overhaul (row selection/actions/column-visibility/manual pagination), Vite routing via react-router-dom, card grid list view, fallback/mock data + banner - 2026-08-12, see §7k
+      ✅ CRUD template overrides + generic hooks/services + eject:crud - design locked 2026-09-06, see §7l - not yet implemented
       → Remaining test modules through the interactive flow: Customer, BlogPost, Task (+ Atomic/cursor/relation exercise)
       ✅ CONTRIBUTING.md engineering-conventions doc — design locked 2026-07-14, see §7g
 
@@ -643,4 +743,4 @@ Phase 4 (W12–14) Testing, docs, publish
 
 ---
 
-*Last updated: CRUD generator Phase 2 Pass 3 complete (2026-07-27) - `add:crud <entity>` post-scaffold command reads `.create-forge.json` and reuses the same `writeCrudEntity()` the scaffold-time path uses, verified against a real scripted interactive run plus the duplicate-entity and missing-manifest guards (see §7j). Next: the remaining test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, and cursor pagination.*
+*Last updated: Data Table UI overhaul, Vite routing (react-router-dom), card grid list view, and fallback/mock data with a configure-your-backend banner complete (2026-08-12) - see §7k. Next: the remaining test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, cursor pagination, and Phase 3 (ESLint/Prettier/Husky/CI/VS Code settings for generated projects).*

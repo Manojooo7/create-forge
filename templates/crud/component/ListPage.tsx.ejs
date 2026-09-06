@@ -102,7 +102,7 @@ export function <%= entity.pascalName %>ListPage() {
         toolbar={<<%= entity.pascalName %>Filters value={filters} onChange={setFilters} />}
 <% } -%>
 <% if (entity.pagination !== 'cursor') { -%>
-        pageCount={data?.meta.totalPages ?? 0}
+        pageCount={data?.meta?.totalPages ?? 0}
         pagination={pagination}
         onPaginationChange={setPagination}
 <% } -%>
@@ -130,7 +130,7 @@ export function <%= entity.pascalName %>ListPage() {
         <span className="text-sm">Page {pagination.pageIndex + 1}</span>
         <button
           className="text-sm text-muted-foreground disabled:opacity-50"
-          disabled={data ? pagination.pageIndex + 1 >= data.meta.totalPages : true}
+          disabled={data ? pagination.pageIndex + 1 >= data?.meta?.totalPages : true}
           onClick={() => setPagination((p) => ({ ...p, pageIndex: p.pageIndex + 1 }))}
         >
           Next
