@@ -1,4 +1,5 @@
 // Test: manifest (.create-forge.json read/write, PLAN.md §7j)
+import assert from 'node:assert/strict';
 import fs from 'fs-extra';
 import path from 'node:path';
 import os from 'node:os';
@@ -24,17 +25,17 @@ try {
   const context = { packageName: 'sample-app' };
 
   const manifest = buildManifest(config, context);
-  console.assert(manifest.bundler === 'vite', 'buildManifest carries bundler through');
-  console.assert(manifest.packageManager === 'npm', 'buildManifest maps config.pm -> packageManager');
-  console.assert(manifest.packageName === 'sample-app', 'buildManifest takes packageName from context');
-  console.assert(manifest.crudEntities.length === 1, 'buildManifest carries crudEntities through');
+  assert(manifest.bundler === 'vite', 'buildManifest carries bundler through');
+  assert(manifest.packageManager === 'npm', 'buildManifest maps config.pm -> packageManager');
+  assert(manifest.packageName === 'sample-app', 'buildManifest takes packageName from context');
+  assert(manifest.crudEntities.length === 1, 'buildManifest carries crudEntities through');
 
   await writeManifest(tmpDir, manifest);
-  console.assert(await fs.pathExists(path.join(tmpDir, '.create-forge.json')), '.create-forge.json written');
+  assert(await fs.pathExists(path.join(tmpDir, '.create-forge.json')), '.create-forge.json written');
 
   const readBack = await readManifest(tmpDir);
-  console.assert(readBack.bundler === 'vite', 'readManifest round-trips bundler');
-  console.assert(readBack.crudEntities[0].name === 'product', 'readManifest round-trips crudEntities');
+  assert(readBack.bundler === 'vite', 'readManifest round-trips bundler');
+  assert(readBack.crudEntities[0].name === 'product', 'readManifest round-trips crudEntities');
 
   // Missing manifest -> clear, refuse-to-guess error (not directory heuristics).
   const emptyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'create-forge-manifest-empty-'));
@@ -43,9 +44,9 @@ try {
     await readManifest(emptyDir);
   } catch (e) {
     threw = true;
-    console.assert(/No \.create-forge\.json found/.test(e.message), 'clear error naming the missing manifest');
+    assert(/No \.create-forge\.json found/.test(e.message), 'clear error naming the missing manifest');
   }
-  console.assert(threw, 'readManifest throws when no manifest is present');
+  assert(threw, 'readManifest throws when no manifest is present');
   await fs.remove(emptyDir);
 
   console.log('✓ manifest tests passed');

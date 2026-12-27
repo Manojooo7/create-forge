@@ -1,9 +1,10 @@
 // Test: entityResolver - endpoint resolution + displayField + naming (PLAN.md §7f)
+import assert from 'node:assert/strict';
 import { resolveEntity, toPascalCase, toCamelCase } from '../src/core/entityResolver.js';
 
-console.assert(toPascalCase('product') === 'Product', 'toPascalCase on a plain lowercase word');
-console.assert(toPascalCase('blogPost') === 'BlogPost', 'toPascalCase preserves internal camel humps');
-console.assert(toCamelCase('Product') === 'product', 'toCamelCase lowercases the first letter');
+assert(toPascalCase('product') === 'Product', 'toPascalCase on a plain lowercase word');
+assert(toPascalCase('blogPost') === 'BlogPost', 'toPascalCase preserves internal camel humps');
+assert(toCamelCase('Product') === 'product', 'toCamelCase lowercases the first letter');
 
 const productEntity = {
   name: 'product',
@@ -22,55 +23,55 @@ const productEntity = {
 
 const resolved = resolveEntity(productEntity);
 
-console.assert(resolved.pascalName === 'Product', 'pascalName derived from entity.name');
-console.assert(resolved.camelName === 'product', 'camelName derived from entity.name');
-console.assert(resolved.displayField === 'name', 'displayField resolves to the rule-1 candidate');
-console.assert(resolved.pagination === 'offset', 'pagination defaults/passes through');
+assert(resolved.pascalName === 'Product', 'pascalName derived from entity.name');
+assert(resolved.camelName === 'product', 'camelName derived from entity.name');
+assert(resolved.displayField === 'name', 'displayField resolves to the rule-1 candidate');
+assert(resolved.pagination === 'offset', 'pagination defaults/passes through');
 
 // Default REST endpoints, inferred from `plural`
-console.assert(resolved.endpoints.list === '/products', 'default list endpoint from plural');
-console.assert(resolved.endpoints.get === '/products/:id', 'default get endpoint');
-console.assert(resolved.endpoints.create === '/products', 'default create endpoint');
-console.assert(resolved.endpoints.update === '/products/:id', 'default update endpoint');
-console.assert(resolved.endpoints.remove === '/products/:id', 'default remove endpoint');
+assert(resolved.endpoints.list === '/products', 'default list endpoint from plural');
+assert(resolved.endpoints.get === '/products/:id', 'default get endpoint');
+assert(resolved.endpoints.create === '/products', 'default create endpoint');
+assert(resolved.endpoints.update === '/products/:id', 'default update endpoint');
+assert(resolved.endpoints.remove === '/products/:id', 'default remove endpoint');
 
 // basePath override replaces the inferred base entirely
 const overridden = resolveEntity({ ...productEntity, basePath: '/api/v2/inventory-items' });
-console.assert(overridden.endpoints.list === '/api/v2/inventory-items', 'basePath overrides the list endpoint');
-console.assert(
+assert(overridden.endpoints.list === '/api/v2/inventory-items', 'basePath overrides the list endpoint');
+assert(
   overridden.endpoints.get === '/api/v2/inventory-items/:id',
   'basePath override still gets :id-suffixed for get/update/remove'
 );
 
 // Derived field buckets
-console.assert(
+assert(
   resolved.formFields.some((f) => f.name === 'createdAt') === false,
   'createdAt excluded from formFields (read-only, server-owned)'
 );
-console.assert(resolved.tableFields.some((f) => f.name === 'description') === false, 'description excluded from tableFields by default');
-console.assert(resolved.cardFields.some((f) => f.name === 'description') === true, 'description included in cardFields');
-console.assert(resolved.searchableFields.length === 1 && resolved.searchableFields[0].name === 'name', 'searchableFields');
-console.assert(
+assert(resolved.tableFields.some((f) => f.name === 'description') === false, 'description excluded from tableFields by default');
+assert(resolved.cardFields.some((f) => f.name === 'description') === true, 'description included in cardFields');
+assert(resolved.searchableFields.length === 1 && resolved.searchableFields[0].name === 'name', 'searchableFields');
+assert(
   resolved.filterableFields.map((f) => f.name).sort().join(',') === 'isActive,status',
   'filterableFields includes status (enum) and isActive (boolean)'
 );
 
 // Explicit entity-level displayField override
 const withOverride = resolveEntity({ ...productEntity, displayField: 'price' });
-console.assert(withOverride.displayField === 'price', 'entity-level displayField override wins over inference');
+assert(withOverride.displayField === 'price', 'entity-level displayField override wins over inference');
 
 // Validation guards
 try {
   resolveEntity({ plural: 'products', fields: [] });
-  console.assert(false, 'missing name should throw');
+  assert(false, 'missing name should throw');
 } catch (e) {
-  console.assert(/name is required/.test(e.message), 'threw for missing entity.name');
+  assert(/name is required/.test(e.message), 'threw for missing entity.name');
 }
 try {
   resolveEntity({ name: 'product', plural: 'products', pagination: 'nope', fields: [] });
-  console.assert(false, 'unknown pagination should throw');
+  assert(false, 'unknown pagination should throw');
 } catch (e) {
-  console.assert(/unknown pagination/.test(e.message), 'threw for unknown pagination');
+  assert(/unknown pagination/.test(e.message), 'threw for unknown pagination');
 }
 
 console.log('✓ entityResolver tests passed');
