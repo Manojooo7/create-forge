@@ -1,0 +1,2 @@
+  lists: () => [...<%= entity.camelName %>Keys.all, 'list'] as const,
+  list: (params?: <%= entity.pascalName %>ListParams) => [...<%= entity.camelName %>Keys.lists(), params] as const,

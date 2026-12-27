@@ -47,6 +47,10 @@ export function inferField(field) {
     isDisplayCandidate: false,
     rendering: 'text',
     zodExpr: 'z.string().min(1)',
+    // The field's type on a fetched record. Kept separate from `zodExpr` so
+    // a read-only resource gets a typed record without a write schema.
+    tsType: 'string',
+    optional: false,
     // Literal JS expression embedded directly into the generated form's
     // `defaultValues` - keeps every RHF field controlled from first render
     // regardless of create (no initialValues) vs edit (spread on top).
@@ -57,6 +61,7 @@ export function inferField(field) {
     case 'number':
       inferred.rendering = 'number';
       inferred.zodExpr = 'z.coerce.number()';
+      inferred.tsType = 'number';
       inferred.defaultValueExpr = '0';
       break;
 
@@ -68,6 +73,7 @@ export function inferField(field) {
       inferred.rendering = 'checkbox';
       inferred.filterable = true;
       inferred.zodExpr = 'z.boolean()';
+      inferred.tsType = 'boolean';
       inferred.defaultValueExpr = 'false';
       break;
 
@@ -96,6 +102,7 @@ export function inferField(field) {
       inferred.rendering = 'select';
       inferred.filterable = true;
       inferred.zodExpr = `z.enum([${(values || []).map((v) => `'${v}'`).join(', ')}])`;
+      inferred.tsType = values?.length ? values.map((v) => `'${v}'`).join(' | ') : 'string';
       // '' isn't assignable to the resulting string-literal union - default
       // to the first declared value instead.
       inferred.defaultValueExpr = values?.length ? `'${values[0]}'` : "''";
@@ -155,11 +162,23 @@ function applyStringRules(inferred, lowerName) {
     inferred.showInCard = true;
     inferred.showInTable = false;
     inferred.required = false;
+    inferred.optional = true;
     inferred.zodExpr = 'z.string().optional()';
     return;
   }
 
   inferred.zodExpr = 'z.string().min(1)';
+}
+
+/**
+ * JS expression displaying a field's value (card grid, detail page).
+ * @param {object} field - resolved field descriptor
+ * @param {string} accessor - expression reading the raw value, e.g. 'row.price'
+ */
+export function displayExpr(field, accessor) {
+  if (field.rendering === 'checkbox') return `${accessor} ? 'Yes' : 'No'`;
+  if (field.rendering === 'date') return `new Date(${accessor}).toLocaleDateString()`;
+  return accessor;
 }
 
 /**

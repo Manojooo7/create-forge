@@ -1,0 +1,38 @@
+'use client';
+
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '<%- importPath("ui-component", { name: "dialog" }) %>';
+import { <%= entity.pascalName %>Form } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "Form" }) %>';
+import { useUpdate<%= entity.pascalName %> } from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
+import type { <%= entity.pascalName %> } from '<%- importPath("types", { feature: entity.name }) %>';
+
+interface <%= entity.pascalName %>EditDialogProps {
+  <%= entity.camelName %>: <%= entity.pascalName %>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/**
+ * Controlled, with no trigger of its own: a DialogTrigger nested inside a
+ * dropdown item would fight the dropdown's own dismissal.
+ */
+export function <%= entity.pascalName %>EditDialog({ <%= entity.camelName %>, open, onOpenChange }: <%= entity.pascalName %>EditDialogProps) {
+  const updateMutation = useUpdate<%= entity.pascalName %>();
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit <%= entity.label %></DialogTitle>
+        </DialogHeader>
+        <<%= entity.pascalName %>Form
+          initialValues={<%= entity.camelName %>}
+          submitLabel="Save changes"
+          submitting={updateMutation.isPending}
+          onSubmit={(data) =>
+            updateMutation.mutate({ id: <%= entity.camelName %>.id, data }, { onSuccess: () => onOpenChange(false) })
+          }
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -16,28 +16,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '<
 <% } -%>
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '<%- importPath("ui-component", { name: "form" }) %>';
 
-import {
-  <%= entity.camelName %>Schema,
-  type <%= entity.pascalName %>FormValues,
-  type <%= entity.pascalName %>,
-} from '<%- importPath("validation", { feature: entity.name }) %>';
+import type { <%= entity.pascalName %> } from '<%- importPath("types", { feature: entity.name }) %>';
+import { <%= entity.camelName %>Schema, type <%= entity.pascalName %>FormValues } from '<%- importPath("validation", { feature: entity.name }) %>';
 
 interface <%= entity.pascalName %>FormProps {
-  mode: 'create' | 'edit';
+  /** The record being edited; omit for a blank form. */
   initialValues?: <%= entity.pascalName %>;
   onSubmit: (values: <%= entity.pascalName %>FormValues) => void;
-  submitting?: boolean;
+  submitLabel: string;
+  submitting: boolean;
 }
 
-export function <%= entity.pascalName %>Form({ mode, initialValues, onSubmit, submitting }: <%= entity.pascalName %>FormProps) {
+export function <%= entity.pascalName %>Form({ initialValues, onSubmit, submitLabel, submitting }: <%= entity.pascalName %>FormProps) {
   // No explicit useForm<T> generic: letting it infer from zodResolver keeps
   // the resolver's Control/handleSubmit types consistent across every
   // FormField below (an explicit generic here is a known source of
   // TFieldValues mismatches against @hookform/resolvers' zodResolver).
   const form = useForm({
     resolver: zodResolver(<%= entity.camelName %>Schema),
-    // Seed every field so RHF is controlled from first render in both create
-    // (no initialValues) and edit (spread on top) mode.
+    // Seed every field so RHF is controlled from first render, with the
+    // record being edited (if any) spread on top.
     defaultValues: {
 <% entity.formFields.forEach((field) => { -%>
       <%= field.name %>: <%- field.defaultValueExpr %>,
@@ -47,14 +45,12 @@ export function <%= entity.pascalName %>Form({ mode, initialValues, onSubmit, su
   });
 
   const { formState } = form;
-  // Edit mode: no-op saves shouldn't reach the backend - the submit button
-  // stays disabled until the form is actually dirty. Create mode has no
-  // "original" values to diff against, so it's never gated this way
-  // (PLAN.md §7f dirty-state guard).
-  const isSaveDisabled = mode === 'edit' ? !formState.isDirty || Boolean(submitting) : Boolean(submitting);
+  // Editing: no-op saves shouldn't reach the backend, so submitting stays
+  // blocked until something changed. A blank form has nothing to diff against.
+  const isUnchanged = Boolean(initialValues) && !formState.isDirty;
 
   const handleSubmit = form.handleSubmit((values) => {
-    if (mode === 'edit' && !formState.isDirty) return;
+    if (isUnchanged) return;
     onSubmit(values);
   });
 
@@ -97,8 +93,8 @@ export function <%= entity.pascalName %>Form({ mode, initialValues, onSubmit, su
           )}
         />
 <% }) -%>
-        <Button type="submit" disabled={isSaveDisabled}>
-          {mode === 'edit' ? 'Save changes' : 'Create <%= entity.label %>'}
+        <Button type="submit" disabled={isUnchanged || submitting}>
+          {submitLabel}
         </Button>
       </form>
     </Form>

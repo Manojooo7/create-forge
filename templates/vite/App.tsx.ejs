@@ -1,16 +1,23 @@
 <% if (hasRouter) { -%>
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+<%_ const routerParts = ['BrowserRouter', ...(crudNavEntities.length ? ['Link', 'Navigate'] : []), 'Route', 'Routes']; _%>
+import { <%= routerParts.join(', ') %> } from 'react-router-dom';
 
+<% if (crudNavEntities.length) { -%>
 import { Button } from '<%- importPath("ui-component", { name: "button" }) %>';
+<% } -%>
 import { Toaster } from '<%- importPath("ui-component", { name: "sonner" }) %>';
 <% crudNavEntities.forEach((entity) => { -%>
 import <%= entity.pascalName %>Page from '@/<%= routePath(entity.plural) %>';
+<% }) -%>
+<% crudDetailEntities.forEach((entity) => { -%>
+import <%= entity.pascalName %>DetailRoute from '@/<%= routePath(entity.plural + '/[id]') %>';
 <% }) -%>
 
 function App() {
   return (
     <BrowserRouter>
       <div className="flex min-h-screen flex-col">
+<% if (crudNavEntities.length) { -%>
         <nav className="flex items-center gap-2 border-b p-4">
 <% crudNavEntities.forEach((entity) => { -%>
           <Button variant="ghost" size="sm" asChild>
@@ -18,11 +25,19 @@ function App() {
           </Button>
 <% }) -%>
         </nav>
+<% } -%>
         <main className="flex-1">
           <Routes>
+<% if (crudNavEntities.length) { -%>
             <Route path="/" element={<Navigate to="/<%= crudNavEntities[0].plural %>" replace />} />
+<% } else { -%>
+            <Route path="/" element={<h1 className="p-6">Welcome to <%= packageName %></h1>} />
+<% } -%>
 <% crudNavEntities.forEach((entity) => { -%>
             <Route path="/<%= entity.plural %>" element={<<%= entity.pascalName %>Page />} />
+<% }) -%>
+<% crudDetailEntities.forEach((entity) => { -%>
+            <Route path="/<%= entity.plural %>/:id" element={<<%= entity.pascalName %>DetailRoute />} />
 <% }) -%>
           </Routes>
         </main>

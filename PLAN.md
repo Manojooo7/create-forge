@@ -666,6 +666,46 @@ Tests: resolver prefers plain over `.ejs` over built-in; typo warning fires; fac
 
 ---
 
+## 7m. Resource operations à la carte (`resource --ops`) — Completed & Verified ✅ (2026-12-27)
+
+Forcing all five CRUD operations on every resource generated dead code and offered writes nobody asked for. Operations are now picked per resource, and the choice reaches every layer.
+
+### Command
+- `create-forge resource <name> [--ops list,get,create,update,delete]`. `<name>` may be plural (`reports`; the singular is asked with a guessed default) or singular. `add:crud` is kept as an alias.
+- No `--ops`: checkbox prompt with only the reads pre-ticked. The scaffold-time CRUD prompts ask the same question.
+- `ops` is recorded per entity in `.create-forge.json`. Entries without it predate this section and mean all five.
+
+### Structure
+- **`src/core/operations.js`** — the registry, `--ops` parsing, and every "what does this selection need" question (pages, DataTable, form, addons).
+- **`templates/crud/ops/<op>/`** — whole files owned by one operation (`*.tsx.ejs`) plus its fragments of shared files (`service.ejs`, `hook.ejs`, `row-menu.ejs`, ...).
+- **`src/core/composeOps.js`** — joins the selected fragments and collects their imports; the shared shells (`templates/crud/*.ejs`) don't branch on operations.
+- **`src/core/crudFiles.js`** — table of files per operation.
+
+### Output changes
+- `get` now has a page (`/<plural>/:id`) and a "View" row action; its hook was previously generated but unused.
+- The create/edit dialog is split into `CreateDialog` and `EditDialog`. The record type moved from `validation.ts` to `types.ts`, so a read-only resource has no zod schema and doesn't need the forms addon.
+- Mutations invalidate the resource's root query key, so they don't depend on which read operations exist.
+- Writes without `list` have no page to live on: the components are generated and the CLI names the ones to place by hand.
+
+### Bugs fixed on the way
+- The test suite used `console.assert`, which never fails a run in Node; it now uses `node:assert`.
+- Card-view, offset-paginated list pages imported a type from `@tanstack/react-table`, which card-only projects don't install (`tsc` failure).
+
+### Verified
+- `test/operations.test.js` checks all 31 operation combinations for leaked or missing code in each layer.
+- All 11 `scripts/dev-gen.mjs` projects install, pass `tsc --noEmit` (TS ones) and build: Vite / Next App / Next Pages, Modular / Atomic, table / card, offset / cursor, one JS project.
+- Real interactive CLI runs, plus view/edit/delete/create driven in a browser against a stubbed API (Vite).
+
+### Known gaps / carried forward
+- `--actions login,logout` (empty handlers with name, method and path) — deliberately left for a later version.
+- No way to add an operation to an existing resource; re-running for the same name is refused.
+- Relation fields render as a plain text input, not the async select §5.4 rule 5 describes.
+- A field named `status` that isn't an enum renders a select with no options, so its form can't be submitted.
+- `store.ts` (row-selection UI state) is generated with `list` but nothing uses it.
+- **§7l needs a revision before it is built**: its Part A factories return all five operations at once, which conflicts with this section, and its override paths refer to the old template layout.
+
+---
+
 ## 8. The 12 Structural Combinations
 
 Validation target for Phase 1. Six Modular TS combos hand-tested (Week 2-3); JS spot-checked. Atomic's PathResolver mapping landed in Week 4 (§7d) and one Atomic combo (Vite + TS) was hand-tested end-to-end as part of that work - the remaining five Atomic combos are implemented (same code path, same PathResolver dispatch) but not yet individually hand-run.
@@ -709,7 +749,8 @@ Phase 2 (W5–8)  CRUD generator
       ✅ add:crud post-scaffold command - reads the manifest, reuses writeCrudEntity() - 2026-07-27, see §7j
       ✅ Data Table UI overhaul (row selection/actions/column-visibility/manual pagination), Vite routing via react-router-dom, card grid list view, fallback/mock data + banner - 2026-08-12, see §7k
       ✅ CRUD template overrides + generic hooks/services + eject:crud - design locked 2026-09-06, see §7l - not yet implemented
-      → Remaining test modules through the interactive flow: Customer, BlogPost, Task (+ Atomic/cursor/relation exercise)
+      ✅ Selectable operations (`resource --ops`), Atomic/cursor/card builds exercised - 2026-12-27, see §7m
+      → `--actions` for non-CRUD endpoints; relation async select
       ✅ CONTRIBUTING.md engineering-conventions doc — design locked 2026-07-14, see §7g
 
 Phase 3 (W9–11) Code quality
@@ -743,4 +784,4 @@ Phase 4 (W12–14) Testing, docs, publish
 
 ---
 
-*Last updated: Data Table UI overhaul, Vite routing (react-router-dom), card grid list view, and fallback/mock data with a configure-your-backend banner complete (2026-08-12) - see §7k. Next: the remaining test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, cursor pagination, and Phase 3 (ESLint/Prettier/Husky/CI/VS Code settings for generated projects).*
+*Last updated: `resource --ops` (2026-12-27) - see §7m for its open gaps. Before that: Data Table UI overhaul, Vite routing (react-router-dom), card grid list view, and fallback/mock data with a configure-your-backend banner complete (2026-08-12) - see §7k. Next: the remaining test modules (Customer/BlogPost/Task) through both entry points, Atomic structure, cursor pagination, and Phase 3 (ESLint/Prettier/Husky/CI/VS Code settings for generated projects).*

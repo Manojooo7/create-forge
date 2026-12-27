@@ -159,7 +159,7 @@ export async function generateProject(config) {
   }
 
   // .create-forge.json manifest (PLAN.md §7f) - resolved config bookkeeping
-  // so the `add:crud` command (§7j) can rebuild the render context without
+  // so the `resource` command (§7j) can rebuild the render context without
   // re-asking every scaffold-time question. Has zero effect on the
   // generated app itself.
   await writeManifest(projectRoot, buildManifest(config, context));

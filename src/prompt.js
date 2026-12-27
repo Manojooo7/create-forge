@@ -249,7 +249,7 @@ export async function getConfig(projectName, flags) {
         // CRUD entities (PLAN.md §7f/§7i) - asked last, once tanstackQuery/
         // apiClient/forms/shadcn are all finally resolved (including their
         // cascades above), since generated CRUD modules import all four
-        // directly (crudFiles.js's REQUIRED_ADDONS guard).
+        // directly (crudFiles.js's assertRequiredAddons guard).
         config.crudEntities = [];
         const crudEligible = Boolean(
             config.tanstackQuery && config.apiClient && config.forms && config.shadcn

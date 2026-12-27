@@ -32,6 +32,33 @@ The full interactive prompts configure:
 - **State Management**: Zustand, Redux, or None
 - **Optional Features**: React Query, React Hook Form, Tailwind CSS, shadcn/ui
 
+## Adding resources
+
+Run inside a project scaffolded by create-forge:
+
+```bash
+create-forge resource reports --ops list,get
+create-forge resource products --ops list,get,create,update,delete
+```
+
+Only the operations you pick are generated, in every layer:
+
+| Operation | Generates |
+|-----------|-----------|
+| `list` | list page + route, table or card grid, filters, sample data, list hook and API call |
+| `get` | detail page + `/<plural>/:id` route, detail hook and API call, "View" row action |
+| `create` | create dialog, form, zod write schema, mutation hook and API call |
+| `update` | edit dialog, form, zod write schema, mutation hook and API call, "Edit" row action |
+| `delete` | confirm dialog, mutation hook and API call, "Delete" row action |
+
+Without `--ops` you get a checkbox prompt with only `list` and `get` ticked.
+The project needs React Query, the API client and shadcn/ui; `create` and
+`update` also need React Hook Form + Zod. `add:crud` is an alias of `resource`.
+
+create-forge generates frontend code only: leaving out `delete` means no
+delete call or button in the app, but your API still has to enforce its own
+permissions.
+
 ## Locked Decisions (v1.0)
 
 ### Core
@@ -77,8 +104,10 @@ bin/
 - → Type stripping workflow (`detype` integration)
 
 ### Phase 2 (Weeks 5–8) — CRUD Generator
-- Schema parsing & smart field inference
-- Component/hook/service/type templates
+- ✓ Smart field inference
+- ✓ Component/hook/service/type templates
+- ✓ `resource` command with selectable operations (`--ops`)
+- → Non-CRUD actions (`--actions login,approve`)
 - Test modules: Order, Product, Customer, BlogPost, Task
 
 ### Phase 3 (Weeks 9–11) — Code Quality

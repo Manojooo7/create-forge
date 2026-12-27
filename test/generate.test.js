@@ -288,7 +288,9 @@ try {
     'src/features/product/columns.tsx',
     'src/features/product/filters.tsx',
     'src/features/product/components/ProductForm.tsx',
-    'src/features/product/components/ProductDialog.tsx',
+    'src/features/product/components/ProductCreateDialog.tsx',
+    'src/features/product/components/ProductEditDialog.tsx',
+    'src/features/product/components/ProductDetailPage.tsx',
     'src/features/product/components/ProductRowActions.tsx',
     'src/features/product/components/ProductListPage.tsx',
     'src/store/productStore.ts',
@@ -297,6 +299,7 @@ try {
     'src/components/data-table-pagination.tsx',
     'src/components/data-table-view-options.tsx',
     'src/routes/products.tsx',
+    'src/routes/products/[id].tsx',
   ];
   for (const relPath of crudFiles) {
     assert(await fs.pathExists(path.join(crudRoot, relPath)), `${relPath} written for CRUD entity`);

@@ -5,6 +5,7 @@
  */
 import path from 'node:path';
 
+import { hasPage, needsDataTable } from './operations.js';
 import { getInstallCommand } from './pmadapter.js';
 
 export function buildPackageJson(config) {
@@ -36,8 +37,8 @@ export function buildPackageJson(config) {
     dependencies.next = '^15.0.0';
   }
   // Vite has no file-system router - only add one when there's actually a
-  // CRUD entity to route to (PLAN.md §7f). Next always has its own router.
-  if (bundler === 'vite' && crudEntities.length) {
+  // resource page to route to (PLAN.md §7f). Next always has its own router.
+  if (bundler === 'vite' && crudEntities.some(hasPage)) {
     dependencies['react-router-dom'] = '^7.0.0';
   }
   if (stateManagement === 'zustand') {
@@ -55,7 +56,7 @@ export function buildPackageJson(config) {
   }
   // New dependency (PLAN.md §7f), gated the same way as axios/apiClient:
   // only added when a CRUD entity actually renders a table.
-  if (crudEntities.some((entity) => (entity.listView ?? 'table') !== 'card')) {
+  if (crudEntities.some(needsDataTable)) {
     dependencies['@tanstack/react-table'] = '^8.0.0';
   }
   if (forms) {

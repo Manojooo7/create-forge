@@ -1,0 +1,39 @@
+'use client';
+
+import { Card, CardContent, CardHeader, CardTitle } from '<%- importPath("ui-component", { name: "card" }) %>';
+import { use<%= entity.pascalName %> } from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
+
+interface <%= entity.pascalName %>DetailPageProps {
+  id: string;
+}
+
+export function <%= entity.pascalName %>DetailPage({ id }: <%= entity.pascalName %>DetailPageProps) {
+  const { data, isError } = use<%= entity.pascalName %>(id);
+
+  if (isError) {
+    return <p className="p-6 text-sm text-destructive">This <%= entity.label.toLowerCase() %> couldn&apos;t be loaded.</p>;
+  }
+  if (!data) {
+    return <p className="p-6 text-sm text-muted-foreground">Loading...</p>;
+  }
+
+  return (
+    <div className="p-6">
+      <Card>
+        <CardHeader>
+          <CardTitle><%- `{String(data.${entity.displayField})}` %></CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+<% entity.fields.forEach((field) => { -%>
+            <div>
+              <dt className="text-muted-foreground"><%= field.label %></dt>
+              <dd><%- `{${displayExpr(field, `data.${field.name}`)}}` %></dd>
+            </div>
+<% }) -%>
+          </dl>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

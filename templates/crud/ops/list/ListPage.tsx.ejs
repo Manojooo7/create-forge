@@ -1,8 +1,7 @@
 'use client';
 
+<% if (entity.hasFilters || entity.pagination !== 'cursor') { -%>
 import { useState } from 'react';
-<% if (entity.pagination !== 'cursor') { -%>
-import type { PaginationState } from '@tanstack/react-table';
 <% } -%>
 
 <% if (entity.listView === 'card') { -%>
@@ -13,10 +12,10 @@ import { <%= entity.camelName %>Columns } from '<%- importPath("columns", { feat
 <% } -%>
 import { Alert, AlertDescription, AlertTitle } from '<%- importPath("ui-component", { name: "alert" }) %>';
 import { <%= entity.camelName %>MockData } from '<%- importPath("mock", { feature: entity.name }) %>';
-<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+<% if (entity.hasFilters) { -%>
 import { <%= entity.pascalName %>Filters, type <%= entity.pascalName %>FiltersValue } from '<%- importPath("filters", { feature: entity.name }) %>';
 <% } -%>
-import { <%= entity.pascalName %>Dialog } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "Dialog" }) %>';
+<%- imports -%>
 <% if (entity.pagination === 'cursor') { -%>
 import { use<%= entity.pascalName %>InfiniteList } from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
 <% } else { -%>
@@ -24,7 +23,7 @@ import { use<%= entity.pascalName %>List } from '<%- importPath("hook", { featur
 <% } -%>
 
 export function <%= entity.pascalName %>ListPage() {
-<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+<% if (entity.hasFilters) { -%>
   const [filters, setFilters] = useState<<%= entity.pascalName %>FiltersValue>({
 <% if (entity.searchableFields.length) { -%>
     search: '',
@@ -46,7 +45,7 @@ export function <%= entity.pascalName %>ListPage() {
   const usingFallback = !data;
   const rows = data ? data.pages.flatMap((page) => page.data) : <%= entity.camelName %>MockData;
 <% } else { -%>
-  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 });
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
   const { data, isError } = use<%= entity.pascalName %>List({
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
@@ -65,7 +64,7 @@ export function <%= entity.pascalName %>ListPage() {
     <div className="flex flex-col gap-4 p-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold"><%= entity.pluralLabel %></h1>
-        <<%= entity.pascalName %>Dialog mode="create" />
+<%- slots['list-header'] -%>
       </div>
       {usingFallback && (
         <Alert variant="destructive">
@@ -90,7 +89,7 @@ export function <%= entity.pascalName %>ListPage() {
       </Alert>
 <% } -%>
 <% if (entity.listView === 'card') { -%>
-<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+<% if (entity.hasFilters) { -%>
       <<%= entity.pascalName %>Filters value={filters} onChange={setFilters} />
 <% } -%>
       <<%= entity.pascalName %>CardGrid data={rows} />
@@ -98,7 +97,7 @@ export function <%= entity.pascalName %>ListPage() {
       <DataTable
         columns={<%= entity.camelName %>Columns}
         data={rows}
-<% if (entity.searchableFields.length || entity.filterableFields.length) { -%>
+<% if (entity.hasFilters) { -%>
         toolbar={<<%= entity.pascalName %>Filters value={filters} onChange={setFilters} />}
 <% } -%>
 <% if (entity.pagination !== 'cursor') { -%>

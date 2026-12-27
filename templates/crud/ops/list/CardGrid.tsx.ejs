@@ -1,10 +1,9 @@
-<% if (entity.cardFields.length) { -%>
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '<%- importPath("ui-component", { name: "card" }) %>';
-<% } else { -%>
-import { Card, CardFooter, CardHeader, CardTitle } from '<%- importPath("ui-component", { name: "card" }) %>';
-<% } -%>
+<%_ const cardParts = ['Card', ...(entity.cardFields.length ? ['CardContent'] : []), ...(entity.hasRowActions ? ['CardFooter'] : []), 'CardHeader', 'CardTitle']; _%>
+import { <%= cardParts.join(', ') %> } from '<%- importPath("ui-component", { name: "card" }) %>';
+<% if (entity.hasRowActions) { -%>
 import { <%= entity.pascalName %>RowActions } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "RowActions" }) %>';
-import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+<% } -%>
+import type { <%= entity.pascalName %> } from '<%- importPath("types", { feature: entity.name }) %>';
 
 interface <%= entity.pascalName %>CardGridProps {
   data: <%= entity.pascalName %>[];
@@ -27,20 +26,16 @@ export function <%= entity.pascalName %>CardGrid({ data }: <%= entity.pascalName
 <% entity.cardFields.forEach((field) => { -%>
             <div>
               <span className="text-muted-foreground"><%= field.label %>: </span>
-<% if (field.rendering === 'checkbox') { -%>
-              <span><%- `{row.${field.name} ? 'Yes' : 'No'}` %></span>
-<% } else if (field.rendering === 'date') { -%>
-              <span><%- `{new Date(row.${field.name} as unknown as string).toLocaleDateString()}` %></span>
-<% } else { -%>
-              <span><%- `{row.${field.name}}` %></span>
-<% } -%>
+              <span><%- `{${displayExpr(field, `row.${field.name}`)}}` %></span>
             </div>
 <% }) -%>
           </CardContent>
 <% } -%>
+<% if (entity.hasRowActions) { -%>
           <CardFooter className="justify-end">
             <<%= entity.pascalName %>RowActions <%= entity.camelName %>={row} />
           </CardFooter>
+<% } -%>
         </Card>
       ))}
     </div>

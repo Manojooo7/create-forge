@@ -7,10 +7,11 @@
  */
 import { resolveFields, resolveDisplayField, toLabel } from './fieldRules.js';
 import { resolveMockRows } from './mockData.js';
+import { entityOps } from './operations.js';
 
 /**
  * @param {object} entityConfig - minimal+inferred entity config (name, plural,
- *   fields, optional pagination/listView/basePath/displayField/overrides)
+ *   fields, optional ops/pagination/listView/basePath/displayField/overrides)
  * @returns {object} fully-resolved entity, ready for CRUD templates
  */
 export function resolveEntity(entityConfig) {
@@ -38,10 +39,19 @@ export function resolveEntity(entityConfig) {
 
   const resolvedFields = resolveFields(fields, overrides);
   const displayField = resolveDisplayField(resolvedFields, explicitDisplayField);
+  const ops = entityOps(entityConfig);
+  const searchableFields = resolvedFields.filter((f) => f.searchable);
+  const filterableFields = resolvedFields.filter((f) => f.filterable);
 
   return {
     name,
     plural,
+    ops,
+    // Per-record menu (View/Edit/Delete): exists as soon as one operation has
+    // something to put in it. "View" alone only makes sense from a list.
+    hasRowActions:
+      ops.includes('update') || ops.includes('delete') || (ops.includes('list') && ops.includes('get')),
+    hasFilters: searchableFields.length > 0 || filterableFields.length > 0,
     pagination,
     listView,
     displayField,
@@ -53,8 +63,8 @@ export function resolveEntity(entityConfig) {
     formFields: resolvedFields.filter((f) => !f.excludeFromForm),
     tableFields: resolvedFields.filter((f) => f.showInTable),
     cardFields: resolvedFields.filter((f) => f.showInCard),
-    searchableFields: resolvedFields.filter((f) => f.searchable),
-    filterableFields: resolvedFields.filter((f) => f.filterable),
+    searchableFields,
+    filterableFields,
     endpoints: resolveEndpoints({ plural, basePath }),
     mockRows: resolveMockRows(resolvedFields, explicitMockData),
   };

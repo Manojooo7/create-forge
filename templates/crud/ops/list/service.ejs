@@ -1,0 +1,4 @@
+<%_ addImport(importPath('types', { feature: entity.name }), `${entity.pascalName}ListParams`, { type: true }); _%>
+<%_ addImport(importPath('types', { feature: entity.name }), `${entity.pascalName}ListResponse`, { type: true }); _%>
+  list: (params?: <%= entity.pascalName %>ListParams) =>
+    apiClient.get<<%= entity.pascalName %>ListResponse>(BASE_URL, undefined, { params }),

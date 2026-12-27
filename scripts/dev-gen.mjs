@@ -51,6 +51,40 @@ const BASE = {
   shadcn: true,
 };
 
+const OPS_FIELDS = [
+  { name: 'title', type: 'string' },
+  { name: 'notes', type: 'string' },
+  { name: 'total', type: 'number' },
+  { name: 'active', type: 'boolean' },
+  { name: 'kind', type: 'enum', values: ['a', 'b'] },
+  { name: 'createdAt', type: 'date' },
+];
+
+function opsEntities() {
+  return [
+    ['list'],
+    ['get'],
+    ['create'],
+    ['update'],
+    ['delete'],
+    ['list', 'get'],
+    ['list', 'create'],
+    ['get', 'update'],
+    ['list', 'update', 'delete'],
+    ['list', 'get', 'create', 'update', 'delete'],
+  ].map((ops, i) => {
+    const name = ops.map((op, j) => (j ? op[0].toUpperCase() + op.slice(1) : op)).join('') + 'Item';
+    return {
+      name,
+      plural: `${name}s`,
+      ops,
+      pagination: i % 2 ? 'cursor' : 'offset',
+      listView: i % 3 ? 'card' : 'table',
+      fields: OPS_FIELDS,
+    };
+  });
+}
+
 const PRESETS = {
   'vite-table': {
     ...BASE,
@@ -120,6 +154,20 @@ const PRESETS = {
       withPreset('customer', { pagination: 'offset', listView: 'table' }),
       withPreset('order', { pagination: 'offset', listView: 'table' }),
     ],
+  },
+
+  // À la carte operations: every combination that changes which files exist,
+  // side by side in one project per routing style.
+  'vite-ops': { ...BASE, bundler: 'vite', crudEntities: opsEntities() },
+  'next-app-ops': { ...BASE, bundler: 'next', router: 'app', folderStructure: 'atomic', crudEntities: opsEntities() },
+  'next-pages-ops': { ...BASE, bundler: 'next', router: 'pages', crudEntities: opsEntities() },
+  'vite-ops-js': { ...BASE, bundler: 'vite', language: 'javascript', crudEntities: opsEntities() },
+  // No list page anywhere, and no forms addon: read-only must not need it.
+  'vite-get-only': {
+    ...BASE,
+    bundler: 'vite',
+    forms: false,
+    crudEntities: [{ name: 'report', plural: 'reports', ops: ['get'], fields: OPS_FIELDS }],
   },
 };
 

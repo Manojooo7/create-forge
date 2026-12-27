@@ -1,0 +1,5 @@
+<%_ const linkProp = bundler === 'next' ? 'href' : 'to'; _%>
+<%_ if (bundler === 'next') addImport('next/link', 'Link', { isDefault: true }); else addImport('react-router-dom', 'Link'); _%>
+          <DropdownMenuItem asChild>
+            <Link <%= linkProp %>={`/<%= entity.plural %>/${<%= entity.camelName %>.id}`}>View</Link>
+          </DropdownMenuItem>

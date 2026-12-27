@@ -6,6 +6,7 @@ import { generateProject } from "./core/generate.js";
 import { installDependencies } from "./core/installer.js";
 import { getInstallCommand, getRunCommand } from "./core/pmadapter.js";
 import { addCrudEntity } from "./core/addCrud.js";
+import { OP_KEYS, entityOps, parseOps } from "./core/operations.js";
 
 export async function cli() {
 
@@ -16,23 +17,33 @@ export async function cli() {
         .description('Production-grade scaffolding tool for React/Next.js projects')
         .version('0.1.0');
 
-    // Post-scaffold: add a CRUD module to an already-scaffolded project
-    // (PLAN.md §7f/§7j) - reads .create-forge.json, prompts only for the
-    // named entity's fields. A sibling command to the default scaffold
-    // action below, not a flag on it - Commander dispatches to this action
-    // when the first positional argument matches "add:crud" exactly, and
-    // falls through to the default (project-name) action otherwise.
+    // Post-scaffold: add a resource to an already-scaffolded project
+    // (PLAN.md §7j/§7m) - reads .create-forge.json and prompts only for what
+    // the flags leave open. A sibling command to the default scaffold action
+    // below, not a flag on it - Commander dispatches here when the first
+    // positional argument matches, and falls through to the default
+    // (project-name) action otherwise.
     program
-        .command('add:crud <entity>')
-        .description('Add a CRUD module to an already-scaffolded create-forge project (interactive field prompts)')
-        .action(async (entityName) => {
+        .command('resource <name>')
+        .alias('add:crud')
+        .description('Add a resource to an already-scaffolded create-forge project, with only the operations you pick')
+        .option('--ops <operations>', `Comma-separated operations: ${OP_KEYS.join(', ')} (asked when omitted)`)
+        .action(async (name, options) => {
             try {
-                const result = await addCrudEntity(process.cwd(), entityName);
-                console.log(chalk.green.bold(`\n✓ CRUD module for "${result.entityName}" added.`));
-                if (result.reactTableAdded) {
+                const ops = options.ops === undefined ? undefined : parseOps(options.ops);
+                const result = await addCrudEntity(process.cwd(), name, { ops });
+                console.log(chalk.green.bold(`\n✓ Resource "${result.entityName}" added (${result.ops.join(', ')}).`));
+                if (result.addedDependencies.length) {
                     console.log(
                         chalk.yellow(
-                            `\n@tanstack/react-table was added to package.json - run ${getInstallCommand(result.packageManager)} to install it.\n`
+                            `\nAdded to package.json: ${result.addedDependencies.join(', ')} - run ${getInstallCommand(result.packageManager)} to install.`
+                        )
+                    );
+                }
+                if (result.unmountedComponents.length) {
+                    console.log(
+                        chalk.yellow(
+                            `\nNo list page was generated, so place these yourself: ${result.unmountedComponents.join(', ')}.`
                         )
                     );
                 }
@@ -135,7 +146,7 @@ export async function cli() {
         console.log(`  ${chalk.gray('shadcn/ui')}        ${config.shadcn ? '✓' : '✗'}`);
         if (config.crudEntities?.length) {
             console.log(
-                `  ${chalk.gray('CRUD Entities')}     ${config.crudEntities.map((e) => e.name).join(', ')} (${config.crudEntities.length})`
+                `  ${chalk.gray('CRUD Entities')}     ${config.crudEntities.map((e) => `${e.name} [${entityOps(e).join(', ')}]`).join(', ')} (${config.crudEntities.length})`
             );
         }
         console.log();

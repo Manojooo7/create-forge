@@ -75,13 +75,13 @@ export function resolveShellPath({ bundler, router }) {
  * Whether a bundler has a router wired up at all. Next always does
  * (file-system routing, App or Pages). Vite doesn't ship one by default -
  * react-router-dom is only added when there's actually something to route
- * to, so a plain Vite scaffold with no CRUD entities stays dependency-free.
+ * to, so a plain Vite scaffold with no resource pages stays dependency-free.
  * @param {'vite'|'next'} bundler
- * @param {boolean} [hasCrudEntities]
+ * @param {boolean} [hasPages] - whether any resource has a list or detail page
  * @returns {boolean}
  */
-export function hasRouter(bundler, hasCrudEntities = false) {
+export function hasRouter(bundler, hasPages = false) {
   if (bundler === 'next') return true;
-  if (bundler === 'vite') return hasCrudEntities;
+  if (bundler === 'vite') return hasPages;
   return false;
 }

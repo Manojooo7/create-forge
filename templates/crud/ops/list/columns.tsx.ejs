@@ -5,8 +5,10 @@ import { DataTableColumnHeader } from '<%- importPath("data-table-column-header"
 <% } -%>
 import { Checkbox } from '<%- importPath("ui-component", { name: "checkbox" }) %>';
 
-import type { <%= entity.pascalName %> } from '<%- importPath("validation", { feature: entity.name }) %>';
+import type { <%= entity.pascalName %> } from '<%- importPath("types", { feature: entity.name }) %>';
+<% if (entity.hasRowActions) { -%>
 import { <%= entity.pascalName %>RowActions } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "RowActions" }) %>';
+<% } -%>
 
 export const <%= entity.camelName %>Columns: ColumnDef<<%= entity.pascalName %>, unknown>[] = [
   {
@@ -44,10 +46,12 @@ export const <%= entity.camelName %>Columns: ColumnDef<<%= entity.pascalName %>,
 <% } -%>
   },
 <% }) -%>
+<% if (entity.hasRowActions) { -%>
   {
     id: 'actions',
     cell: ({ row }) => <<%= entity.pascalName %>RowActions <%= entity.camelName %>={row.original} />,
     enableSorting: false,
     enableHiding: false,
   },
+<% } -%>
 ];

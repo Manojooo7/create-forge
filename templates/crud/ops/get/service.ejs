@@ -1,0 +1,2 @@
+<%_ addImport(importPath('types', { feature: entity.name }), entity.pascalName, { type: true }); _%>
+  get: (id: string) => apiClient.get<<%= entity.pascalName %>>(`${BASE_URL}/${id}`),

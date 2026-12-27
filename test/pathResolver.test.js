@@ -69,12 +69,11 @@ assert(
 );
 
 // Unknown logical type / structure should throw
-try {
-  resolvePath({ structure: 'modular', logicalType: 'nope' });
-  assert(false, 'unknown logicalType should throw');
-} catch (e) {
-  assert(e instanceof Error, 'threw an Error for unknown logicalType');
-}
+assert.throws(
+  () => resolvePath({ structure: 'modular', logicalType: 'nope' }),
+  /unknown logicalType/,
+  'unknown logicalType should throw'
+);
 
 // Atomic mapping (Week 4): type-first grouping, opposite of Modular's feature-first.
 assert(

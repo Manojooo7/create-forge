@@ -8,7 +8,8 @@ import fs from 'fs-extra';
 import path from 'node:path';
 import os from 'node:os';
 import { generateProject } from '../src/core/generate.js';
-import { addCrudEntity } from '../src/core/addCrud.js';
+import { addCrudEntity, addEntity } from '../src/core/addCrud.js';
+import { readManifest } from '../src/core/manifest.js';
 
 const originalCwd = process.cwd();
 process.chdir(await fs.mkdtemp(path.join(os.tmpdir(), 'create-forge-addcrud-test-')));
@@ -49,7 +50,7 @@ try {
     await addCrudEntity(ineligibleRoot, 'product');
   } catch (e) {
     ineligibleThrew = true;
-    assert(/missing required addon\(s\).*shadcn/.test(e.message), 'clear error naming the missing addon');
+    assert(/require the following addon\(s\).*shadcn/.test(e.message), 'clear error naming the missing addon');
   }
   assert(ineligibleThrew, 'addCrudEntity throws when the project is missing a required addon');
 
@@ -71,6 +72,38 @@ try {
     assert(/already used/.test(e.message), 'clear error when the entity name is already in the manifest');
   }
   assert(duplicateThrew, 'addCrudEntity throws when the entity already exists in the manifest');
+
+  // The plural form of an existing entity is the same duplicate.
+  await assert.rejects(addCrudEntity(withCrudRoot, 'products', { ops: ['list'] }), /already used/);
+
+  // Without the forms addon, write forms are refused up front but reads work.
+  const noFormsRoot = await generateProject({ ...baseConfig, projectName: 'no-forms-app', forms: false });
+  await assert.rejects(addCrudEntity(noFormsRoot, 'reports', { ops: ['create'] }), /require the following addon\(s\).*forms/);
+
+  const reportFields = [{ name: 'title', type: 'string' }];
+  const readOnly = await addEntity(noFormsRoot, await readManifest(noFormsRoot), {
+    name: 'report',
+    plural: 'reports',
+    ops: ['list', 'get'],
+    fields: reportFields,
+  });
+  assert.deepEqual(readOnly.addedDependencies, ['@tanstack/react-table', 'react-router-dom']);
+  assert.deepEqual(readOnly.unmountedComponents, []);
+  assert.match(readOnly.routerInstructions, /path="\/reports"/);
+  assert.match(readOnly.routerInstructions, /path="\/reports\/:id"/);
+  assert.deepEqual((await readManifest(noFormsRoot)).crudEntities[0].ops, ['list', 'get'], 'manifest records the ops');
+
+  // Writes only: no page, so no router/table, and the caller is told what to mount.
+  const writesRoot = await generateProject({ ...baseConfig, projectName: 'writes-app' });
+  const writesOnly = await addEntity(writesRoot, await readManifest(writesRoot), {
+    name: 'report',
+    plural: 'reports',
+    ops: ['create', 'delete'],
+    fields: reportFields,
+  });
+  assert.equal(writesOnly.routerInstructions, null);
+  assert.deepEqual(writesOnly.addedDependencies, []);
+  assert.deepEqual(writesOnly.unmountedComponents, ['ReportCreateDialog', 'ReportRowActions']);
 
   console.log('✓ addCrud tests passed');
 } finally {

@@ -2,8 +2,8 @@
  * crudPrompts
  * CRUD entity/field authoring prompts (PLAN.md §7f/§7i/§7j) - shared by both
  * entry points ("one core implementation, two entry points", §7f): the
- * scaffold-time cascade in src/prompt.js, and the post-scaffold `add:crud`
- * command (src/core/addCrud.js).
+ * scaffold-time cascade in src/prompt.js, and the post-scaffold `resource`
+ * `resource` command (src/core/addCrud.js).
  *
  * One-at-a-time loop, not a single structured input: @inquirer/prompts has
  * no reasonable "structured blob" widget for nested entity/field data, and a
@@ -18,7 +18,9 @@
  * with sensible defaults for common entities; "Custom entity..." falls
  * through to the original manual name+field authoring flow.
  */
-import { confirm, input, select } from '@inquirer/prompts';
+import { checkbox, confirm, input, select } from '@inquirer/prompts';
+
+import { OPERATIONS, needsForm } from './operations.js';
 
 export const NAME_PATTERN = /^[a-z][a-zA-Z0-9]*$/;
 
@@ -121,8 +123,39 @@ export function validateIdentifier(label, value, usedNames) {
 }
 
 /**
+ * Best-guess singular of a resource name ('reports' -> 'report'). Only ever a
+ * prompt default, so irregular plurals just mean typing the right one.
+ * Returns the name unchanged when it doesn't look plural.
+ */
+export function singularize(name) {
+    if (/(ss|us|is)$/.test(name) || !/[^s]s$/.test(name)) return name;
+    if (/[^aeiou]ies$/.test(name)) return name.replace(/ies$/, 'y');
+    if (/(ss|sh|ch|x|[^aeo]us)es$/.test(name)) return name.slice(0, -2);
+    return name.slice(0, -1);
+}
+
+/**
+ * Which operations to generate. Only reads are pre-ticked, so every write is
+ * a deliberate choice.
+ * @param {object} [opts]
+ * @param {boolean} [opts.formsEnabled] - create/update need the forms addon
+ */
+export async function promptOps({ formsEnabled = true } = {}) {
+    return checkbox({
+        message: 'Operations to generate:',
+        required: true,
+        choices: OPERATIONS.map(({ key, label, isWrite }) => ({
+            name: label,
+            value: key,
+            checked: !isWrite,
+            disabled: !formsEnabled && needsForm([key]) ? '(requires React Hook Form + Zod)' : false,
+        })),
+    });
+}
+
+/**
  * Outer add-another loop for scaffold-time authoring of multiple entities.
- * Not used by `add:crud`, which only ever adds the single entity named on
+ * Not used by `resource`, which only ever adds the single entity named on
  * the command line.
  */
 export async function promptCrudEntities() {
@@ -146,23 +179,40 @@ export async function promptCrudEntities() {
 
 /**
  * @param {Set<string>} usedNames - entity names already taken (in-session,
- *   or - for `add:crud` - already present in the project's manifest).
+ *   or - for `resource` - already present in the project's manifest).
  * @param {object} [opts]
- * @param {string} [opts.presetName] - when given (the `add:crud <entity>`
- *   case), skips the live name prompt and validates this value instead via
- *   the same check the prompt's `validate` uses - throws immediately if
- *   invalid, so a bad/duplicate name never reaches the rest of the loop.
+ * @param {string} [opts.presetName] - when given (the `resource <name>`
+ *   case), replaces the live name prompt. May be plural ('reports') or
+ *   singular ('report'). Validated via the same check the prompt's
+ *   `validate` uses - throws immediately if invalid, so a bad/duplicate name
+ *   never reaches the rest of the loop.
+ * @param {string[]} [opts.ops] - operations from `--ops`; asked when omitted
+ * @param {boolean} [opts.formsEnabled] - see promptOps()
  */
-export async function promptCrudEntity(usedNames, { presetName } = {}) {
+export async function promptCrudEntity(usedNames, { presetName, ops: presetOps, formsEnabled } = {}) {
     let name;
     let preset;
+    let pluralDefault;
 
     if (presetName !== undefined) {
-        const result = validateIdentifier('Entity name', presetName, usedNames);
-        if (result !== true) throw new Error(result);
-        name = presetName.trim();
+        const given = presetName.trim();
+        const singular = singularize(given);
+        for (const candidate of new Set([given, singular])) {
+            const result = validateIdentifier('Entity name', candidate, usedNames);
+            if (result !== true) throw new Error(result);
+        }
 
-        // `add:crud <entity>` already fixes the name via the CLI arg - if it
+        name = given;
+        if (singular !== given) {
+            pluralDefault = given;
+            name = await input({
+                message: 'Singular form (used in code names):',
+                default: singular,
+                validate: (value) => validateIdentifier('Entity name', value, usedNames),
+            });
+        }
+
+        // `resource <name>` already fixes the name via the CLI arg - if it
         // happens to match a preset key, offer the shortcut instead of
         // forcing the full manual field-authoring loop.
         const matched = findCrudPreset(name);
@@ -197,10 +247,14 @@ export async function promptCrudEntity(usedNames, { presetName } = {}) {
 
     const plural = await input({
         message: 'Plural form (used in URLs/labels):',
-        default: preset?.plural ?? `${name}s`,
+        default: pluralDefault ?? preset?.plural ?? `${name}s`,
     });
 
-    const pagination = await select({
+    const ops = presetOps ?? (await promptOps({ formsEnabled }));
+    const hasList = ops.includes('list');
+
+    // Pagination and list view only mean something on a list page.
+    const pagination = hasList && await select({
         message: 'Pagination:',
         choices: [
             { name: 'Offset (page/pageSize)', value: 'offset' },
@@ -209,7 +263,7 @@ export async function promptCrudEntity(usedNames, { presetName } = {}) {
         default: 'offset',
     });
 
-    const listView = await select({
+    const listView = hasList && await select({
         message: 'List view:',
         choices: [
             { name: 'Table', value: 'table' },
@@ -227,7 +281,13 @@ export async function promptCrudEntity(usedNames, { presetName } = {}) {
         fields = await promptCrudFields();
     }
 
-    return { name, plural, pagination, listView, fields, mockData: preset?.mockData };
+    return {
+        name,
+        plural,
+        ops,
+        ...(hasList ? { pagination, listView, mockData: preset?.mockData } : {}),
+        fields,
+    };
 }
 
 export async function promptCrudFields() {
