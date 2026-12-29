@@ -1,0 +1,10 @@
+import { useRouter } from 'next/router';
+
+import { <%= entity.pascalName %>DetailPage } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "DetailPage" }) %>';
+
+export default function Page() {
+  // Empty on the first render of a statically optimized page; the query stays
+  // disabled until the router has the real id.
+  const { id } = useRouter().query;
+  return <<%= entity.pascalName %>DetailPage id={typeof id === 'string' ? id : ''} />;
+}

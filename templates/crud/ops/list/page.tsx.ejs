@@ -1,0 +1,5 @@
+import { <%= entity.pascalName %>ListPage } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "ListPage" }) %>';
+
+export default function Page() {
+  return <<%= entity.pascalName %>ListPage />;
+}

@@ -1,0 +1,2 @@
+  details: () => [...<%= entity.camelName %>Keys.all, 'detail'] as const,
+  detail: (id: string) => [...<%= entity.camelName %>Keys.details(), id] as const,

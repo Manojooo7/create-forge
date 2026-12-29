@@ -1,0 +1,4 @@
+<%_ addImport(importPath('types', { feature: entity.name }), entity.pascalName, { type: true }); _%>
+<%_ addImport(importPath('validation', { feature: entity.name }), `${entity.pascalName}FormValues`, { type: true }); _%>
+  update: (id: string, data: Partial<<%= entity.pascalName %>FormValues>) =>
+    apiClient.patch<<%= entity.pascalName %>>(`${BASE_URL}/${id}`, data, { success: 'Updated' }),

@@ -1,0 +1,9 @@
+<%- imports -%>
+import { <%= entity.camelName %>Service } from '<%- importPath("service", { feature: entity.name }) %>';
+
+export const <%= entity.camelName %>Keys = {
+  all: ['<%= entity.plural %>'] as const,
+<%- slots.keys -%>
+};
+
+<%- slots.hook -%>

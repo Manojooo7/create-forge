@@ -1,0 +1,37 @@
+'use client';
+
+import { useState } from 'react';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '<%- importPath("ui-component", { name: "dialog" }) %>';
+import { Button } from '<%- importPath("ui-component", { name: "button" }) %>';
+import { <%= entity.pascalName %>Form } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "Form" }) %>';
+import { useCreate<%= entity.pascalName %> } from '<%- importPath("hook", { feature: entity.name, name: "use" + entity.pascalName }) %>';
+
+export function <%= entity.pascalName %>CreateDialog() {
+  const [open, setOpen] = useState(false);
+  const createMutation = useCreate<%= entity.pascalName %>();
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button>New <%= entity.label %></Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New <%= entity.label %></DialogTitle>
+        </DialogHeader>
+        <<%= entity.pascalName %>Form
+          submitLabel="Create <%= entity.label %>"
+          submitting={createMutation.isPending}
+          onSubmit={(values) => createMutation.mutate(values, { onSuccess: () => setOpen(false) })}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}

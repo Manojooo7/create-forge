@@ -1,6 +1,7 @@
 import { confirm, input, select } from "@inquirer/prompts";
 import { detectPM } from "./core/pmadapter.js";
 import { ExitPromptError } from "./lib/promptError.js";
+import { promptCrudEntities } from "./core/crudPrompts.js";
 
 // Fixed addon bundle applied when the user picks "Recommended" setup instead
 // of walking through every question. Folder structure and shadcn are
@@ -243,6 +244,40 @@ export async function getConfig(projectName, flags) {
         // and CSS variables - they render unstyled without it, so it's implied.
         if (config.shadcn) {
             config.tailwind = true;
+        }
+
+        // CRUD entities (PLAN.md §7f/§7i) - asked last, once tanstackQuery/
+        // apiClient/forms/shadcn are all finally resolved (including their
+        // cascades above), since generated CRUD modules import all four
+        // directly (crudFiles.js's assertRequiredAddons guard).
+        config.crudEntities = [];
+        const crudEligible = Boolean(
+            config.tanstackQuery && config.apiClient && config.forms && config.shadcn
+        );
+
+        let wantsCrud;
+        if (flags.crud !== undefined) {
+            wantsCrud = flags.crud;
+        } else if (!crudEligible) {
+            // Never asked for CRUD and isn't eligible - skip silently rather
+            // than surfacing an addon-requirement error for a feature the
+            // user hasn't opted into.
+            wantsCrud = false;
+        } else {
+            wantsCrud = await confirm({
+                message: 'Add CRUD entities now?',
+                default: false,
+            });
+        }
+
+        if (wantsCrud) {
+            if (!crudEligible) {
+                throw new Error(
+                    '--crud requires Tanstack Query, API client, React Hook Form, and shadcn/ui to all be enabled ' +
+                        '(generated CRUD modules import all four directly).'
+                );
+            }
+            config.crudEntities = await promptCrudEntities();
         }
 
         return config;

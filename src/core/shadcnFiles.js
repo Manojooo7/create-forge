@@ -17,6 +17,7 @@ const COMPONENTS = [
   'label',
   'textarea',
   'card',
+  'alert',
   'table',
   'checkbox',
   'radio-group',

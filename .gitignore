@@ -31,6 +31,9 @@ build/
 coverage/
 .nyc_output/
 
+# Local generator smoke-test output (scripts/dev-gen.mjs)
+.dev-gen/
+
 # Logs
 *.log
 npm-debug.log*

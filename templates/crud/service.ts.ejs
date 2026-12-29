@@ -1,0 +1,8 @@
+import { apiClient } from '<%- importPath("api-client") %>';
+<%- imports -%>
+
+const BASE_URL = '<%- entity.endpoints.list %>';
+
+export const <%= entity.camelName %>Service = {
+<%- slots.service -%>
+};

@@ -1,0 +1,4 @@
+<%_ addImport('react', 'useState'); _%>
+<%_ addImport(importPath('hook', { feature: entity.name, name: `use${entity.pascalName}` }), `useRemove${entity.pascalName}`); _%>
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const removeMutation = useRemove<%= entity.pascalName %>();

@@ -1,0 +1,10 @@
+<%_ addImport('@tanstack/react-query', 'useMutation'); _%>
+<%_ addImport('@tanstack/react-query', 'useQueryClient'); _%>
+<%_ addImport(importPath('validation', { feature: entity.name }), `${entity.pascalName}FormValues`, { type: true }); _%>
+export function useCreate<%= entity.pascalName %>() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: <%= entity.pascalName %>FormValues) => <%= entity.camelName %>Service.create(data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: <%= entity.camelName %>Keys.all }),
+  });
+}

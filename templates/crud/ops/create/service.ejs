@@ -1,0 +1,4 @@
+<%_ addImport(importPath('types', { feature: entity.name }), entity.pascalName, { type: true }); _%>
+<%_ addImport(importPath('validation', { feature: entity.name }), `${entity.pascalName}FormValues`, { type: true }); _%>
+  create: (data: <%= entity.pascalName %>FormValues) =>
+    apiClient.post<<%= entity.pascalName %>>(BASE_URL, data, { success: 'Created' }),

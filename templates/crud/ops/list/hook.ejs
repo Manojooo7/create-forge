@@ -1,0 +1,20 @@
+<%_ addImport(importPath('types', { feature: entity.name }), `${entity.pascalName}ListParams`, { type: true }); _%>
+<% if (entity.pagination === 'cursor') { -%>
+<%_ addImport('@tanstack/react-query', 'useInfiniteQuery'); _%>
+export function use<%= entity.pascalName %>InfiniteList(params?: Omit<<%= entity.pascalName %>ListParams, 'cursor'>) {
+  return useInfiniteQuery({
+    queryKey: <%= entity.camelName %>Keys.list(params),
+    queryFn: ({ pageParam }) => <%= entity.camelName %>Service.list({ ...params, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? (lastPage.meta.nextCursor ?? undefined) : undefined),
+  });
+}
+<% } else { -%>
+<%_ addImport('@tanstack/react-query', 'useQuery'); _%>
+export function use<%= entity.pascalName %>List(params?: <%= entity.pascalName %>ListParams) {
+  return useQuery({
+    queryKey: <%= entity.camelName %>Keys.list(params),
+    queryFn: () => <%= entity.camelName %>Service.list(params),
+  });
+}
+<% } -%>

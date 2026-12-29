@@ -1,0 +1,11 @@
+/** Full record shape, including server-owned fields excluded from any form. */
+export interface <%= entity.pascalName %> {
+  id: string;
+<% entity.fields.forEach((field) => { -%>
+  <%= field.name %><%= field.optional ? '?' : '' %>: <%- field.tsType %>;
+<% }) -%>
+}
+<% if (slots.types) { -%>
+
+<%- slots.types -%>
+<% } -%>

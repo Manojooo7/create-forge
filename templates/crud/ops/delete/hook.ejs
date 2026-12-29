@@ -1,0 +1,9 @@
+<%_ addImport('@tanstack/react-query', 'useMutation'); _%>
+<%_ addImport('@tanstack/react-query', 'useQueryClient'); _%>
+export function useRemove<%= entity.pascalName %>() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => <%= entity.camelName %>Service.remove(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: <%= entity.camelName %>Keys.all }),
+  });
+}

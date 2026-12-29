@@ -8,13 +8,16 @@ import path from 'node:path';
 
 import { resolvePath, resolveImport, getBaseAlias } from './pathResolver.js';
 import { resolveRoutePath, resolveShellPath, hasRouter } from './routerResolver.js';
+import { toPascalCase } from './entityResolver.js';
+import { displayExpr, toLabel } from './fieldRules.js';
+import { hasDetailPage, hasListPage, hasPage } from './operations.js';
 
 /**
  * @param {object} config - result of getConfig() from prompt.js
  * @returns {object} context to pass into renderTemplate/renderTemplateFile
  */
 export function buildContext(config) {
-  const { bundler, router, folderStructure, language, projectName } = config;
+  const { bundler, router, folderStructure, language, projectName, crudEntities = [] } = config;
 
   return {
     ...config,
@@ -32,7 +35,14 @@ export function buildContext(config) {
     // this is the sanitized basename for package.json `name`, <title>, etc.
     packageName: path.basename(projectName),
     baseAlias: getBaseAlias(),
-    hasRouter: hasRouter(bundler),
+    hasRouter: hasRouter(bundler, crudEntities.some(hasPage)),
+    // Lightweight per-entity nav data (name/plural/pascalName/label) for
+    // App.tsx's router nav (Vite) and the Next home page's nav links -
+    // deliberately not full field-resolved entities (that's writeCrudEntity's
+    // job); this only needs naming, not field inference.
+    // Only entities with a list page are linkable.
+    crudNavEntities: crudEntities.filter(hasListPage).map(toRouteEntity),
+    crudDetailEntities: crudEntities.filter(hasDetailPage).map(toRouteEntity),
 
     // Bound helpers - templates call these instead of hardcoding paths.
     path: (logicalType, opts = {}) =>
@@ -41,5 +51,10 @@ export function buildContext(config) {
       resolveImport({ structure: folderStructure, logicalType, ...opts }),
     routePath: (route = '') => resolveRoutePath({ bundler, router, route }),
     shellPath: () => resolveShellPath({ bundler, router }),
+    displayExpr,
   };
+}
+
+function toRouteEntity({ name, plural }) {
+  return { name, plural, pascalName: toPascalCase(name), label: toLabel(plural) };
 }

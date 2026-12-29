@@ -7,6 +7,7 @@
 // --pm npm ...`). It does NOT cover the live-prompt code paths themselves
 // (no @inquirer/prompts mocking here) - those are exercised manually per
 // PLAN verification notes.
+import assert from 'node:assert/strict';
 import { getConfig } from '../src/prompt.js';
 
 process.env.npm_config_user_agent = 'npm/10.2.0 node/v20.0.0';
@@ -46,17 +47,17 @@ function baseFlags(overrides = {}) {
       tailwind: undefined,
     })
   );
-  console.assert(config.recommended === true, 'config.recommended reflects flags.recommended');
-  console.assert(config.router === 'app', 'next recommended bundle defaults router to app');
-  console.assert(config.pm === 'npm', 'recommended bundle defaults pm to detectPM()');
-  console.assert(config.language === 'typescript', 'recommended bundle defaults language to typescript');
-  console.assert(config.stateManagement === 'zustand', 'recommended bundle defaults stateManagement to zustand');
-  console.assert(config.apiClient === true, 'recommended bundle defaults apiClient to true');
-  console.assert(config.tanstackQuery === true, 'recommended bundle defaults tanstackQuery to true');
-  console.assert(config.forms === true, 'recommended bundle defaults forms to true');
-  console.assert(config.tailwind === true, 'recommended bundle defaults tailwind to true');
-  console.assert(config.folderStructure === 'modular', 'folderStructure still comes from its own flag in recommended mode');
-  console.assert(config.shadcn === false, 'shadcn still comes from its own flag in recommended mode');
+  assert(config.recommended === true, 'config.recommended reflects flags.recommended');
+  assert(config.router === 'app', 'next recommended bundle defaults router to app');
+  assert(config.pm === 'npm', 'recommended bundle defaults pm to detectPM()');
+  assert(config.language === 'typescript', 'recommended bundle defaults language to typescript');
+  assert(config.stateManagement === 'zustand', 'recommended bundle defaults stateManagement to zustand');
+  assert(config.apiClient === true, 'recommended bundle defaults apiClient to true');
+  assert(config.tanstackQuery === true, 'recommended bundle defaults tanstackQuery to true');
+  assert(config.forms === true, 'recommended bundle defaults forms to true');
+  assert(config.tailwind === true, 'recommended bundle defaults tailwind to true');
+  assert(config.folderStructure === 'modular', 'folderStructure still comes from its own flag in recommended mode');
+  assert(config.shadcn === false, 'shadcn still comes from its own flag in recommended mode');
 }
 
 // Recommended mode (Vite): router isn't part of the Vite bundle - it's fixed
@@ -76,9 +77,9 @@ function baseFlags(overrides = {}) {
       tailwind: undefined,
     })
   );
-  console.assert(config.router === 'app', 'vite router is always app, recommended or not');
-  console.assert(config.language === 'typescript', 'vite recommended bundle defaults language to typescript');
-  console.assert(config.apiClient === true, 'vite recommended bundle defaults apiClient to true');
+  assert(config.router === 'app', 'vite router is always app, recommended or not');
+  assert(config.language === 'typescript', 'vite recommended bundle defaults language to typescript');
+  assert(config.apiClient === true, 'vite recommended bundle defaults apiClient to true');
 }
 
 // Explicit per-field flags win over the recommended defaults.
@@ -91,8 +92,8 @@ function baseFlags(overrides = {}) {
       language: 'javascript',
     })
   );
-  console.assert(config.tailwind === false, 'explicit --no-tailwind overrides the recommended default');
-  console.assert(config.language === 'javascript', 'explicit --language overrides the recommended default');
+  assert(config.tailwind === false, 'explicit --no-tailwind overrides the recommended default');
+  assert(config.language === 'javascript', 'explicit --language overrides the recommended default');
 }
 
 // Cascade still applies in recommended mode: apiClient hard-requires
@@ -107,7 +108,7 @@ function baseFlags(overrides = {}) {
       apiClient: true,
     })
   );
-  console.assert(
+  assert(
     config.stateManagement === 'zustand',
     'apiClient + conflicting stateManagement flag forces zustand silently, even in recommended mode'
   );
@@ -123,8 +124,8 @@ function baseFlags(overrides = {}) {
       tailwind: false,
     })
   );
-  console.assert(config.shadcn === true, 'shadcn flag respected');
-  console.assert(config.tailwind === true, 'shadcn forces tailwind on even though --no-tailwind was passed');
+  assert(config.shadcn === true, 'shadcn flag respected');
+  assert(config.tailwind === true, 'shadcn forces tailwind on even though --no-tailwind was passed');
 }
 
 // Custom mode: fully flag-driven config matches the flags verbatim, same as
@@ -132,18 +133,57 @@ function baseFlags(overrides = {}) {
 {
   const flags = baseFlags({ recommended: false });
   const config = await getConfig('test-app', flags);
-  console.assert(config.recommended === false, 'config.recommended reflects flags.recommended (false)');
-  console.assert(config.bundler === 'next', 'bundler respected');
-  console.assert(config.router === 'app', 'router respected');
-  console.assert(config.pm === 'npm', 'pm respected');
-  console.assert(config.language === 'typescript', 'language respected');
-  console.assert(config.folderStructure === 'modular', 'folderStructure respected');
-  console.assert(config.stateManagement === 'zustand', 'stateManagement respected');
-  console.assert(config.apiClient === false, 'apiClient respected');
-  console.assert(config.tanstackQuery === false, 'tanstackQuery respected');
-  console.assert(config.forms === false, 'forms respected');
-  console.assert(config.tailwind === true, 'tailwind respected');
-  console.assert(config.shadcn === false, 'shadcn respected');
+  assert(config.recommended === false, 'config.recommended reflects flags.recommended (false)');
+  assert(config.bundler === 'next', 'bundler respected');
+  assert(config.router === 'app', 'router respected');
+  assert(config.pm === 'npm', 'pm respected');
+  assert(config.language === 'typescript', 'language respected');
+  assert(config.folderStructure === 'modular', 'folderStructure respected');
+  assert(config.stateManagement === 'zustand', 'stateManagement respected');
+  assert(config.apiClient === false, 'apiClient respected');
+  assert(config.tanstackQuery === false, 'tanstackQuery respected');
+  assert(config.forms === false, 'forms respected');
+  assert(config.tailwind === true, 'tailwind respected');
+  assert(config.shadcn === false, 'shadcn respected');
+}
+
+// CRUD entities (PLAN.md §7i): flag-driven branches only - the actual
+// entity/field authoring loop hits live prompts and isn't covered here (same
+// limitation already documented at the top of this file for other addons).
+
+// --no-crud skips entirely, even when all 4 required addons are enabled.
+{
+  const config = await getConfig(
+    'test-app',
+    baseFlags({ apiClient: true, tanstackQuery: true, forms: true, shadcn: true, crud: false })
+  );
+  assert(Array.isArray(config.crudEntities) && config.crudEntities.length === 0, '--no-crud yields an empty crudEntities array');
+}
+
+// Neither --crud nor --no-crud, and not all 4 required addons enabled ->
+// silently skipped, no error, no prompt reached.
+{
+  const config = await getConfig(
+    'test-app',
+    baseFlags({ apiClient: false, tanstackQuery: true, forms: true, shadcn: true, crud: undefined })
+  );
+  assert(
+    Array.isArray(config.crudEntities) && config.crudEntities.length === 0,
+    'CRUD setup silently skipped when ineligible and flags.crud is undefined'
+  );
+}
+
+// --crud with missing required addons throws immediately (fail fast, before
+// any prompt or project generation).
+{
+  let threw = false;
+  try {
+    await getConfig('test-app', baseFlags({ apiClient: false, tanstackQuery: true, forms: true, shadcn: true, crud: true }));
+  } catch (e) {
+    threw = true;
+    assert(/requires Tanstack Query, API client, React Hook Form, and shadcn/.test(e.message), 'clear error naming the missing requirement');
+  }
+  assert(threw, '--crud throws when required addons are not all enabled');
 }
 
 console.log('✓ prompt.js (getConfig) tests passed');

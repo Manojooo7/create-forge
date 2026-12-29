@@ -1,0 +1,10 @@
+import { z } from 'zod';
+
+/** Write schema: what the create/edit form accepts and sends. */
+export const <%= entity.camelName %>Schema = z.object({
+<% entity.formFields.forEach((field) => { -%>
+  <%= field.name %>: <%- field.zodExpr %>,
+<% }) -%>
+});
+
+export type <%= entity.pascalName %>FormValues = z.infer<typeof <%= entity.camelName %>Schema>;

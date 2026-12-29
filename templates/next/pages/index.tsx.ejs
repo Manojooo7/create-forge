@@ -1,3 +1,7 @@
+<% if (crudNavEntities.length) { -%>
+import Link from 'next/link';
+
+<% } -%>
 export default function Home() {
   return (
     <main<% if (tailwind) { %> className="flex min-h-screen flex-col items-center justify-center gap-2"<% } %>>
@@ -5,6 +9,13 @@ export default function Home() {
       <p>
         Edit <code>src/pages/index.<%= isTypeScript ? 'tsx' : 'jsx' %></code> to get started.
       </p>
+<% if (crudNavEntities.length) { -%>
+      <nav className="flex items-center gap-4">
+<% crudNavEntities.forEach((entity) => { -%>
+        <Link href="/<%= entity.plural %>" className="underline"><%= entity.label %></Link>
+<% }) -%>
+      </nav>
+<% } -%>
     </main>
   );
 }

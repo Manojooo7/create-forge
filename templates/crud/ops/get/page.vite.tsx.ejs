@@ -1,0 +1,8 @@
+import { useParams } from 'react-router-dom';
+
+import { <%= entity.pascalName %>DetailPage } from '<%- importPath("component", { feature: entity.name, name: entity.pascalName + "DetailPage" }) %>';
+
+export default function Page() {
+  const { id = '' } = useParams();
+  return <<%= entity.pascalName %>DetailPage id={id} />;
+}
